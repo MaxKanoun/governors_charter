@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Governor's Charter</title>
+<meta name="claude:search" content="A 2D medieval city builder browser game in sandbox mode. You are appointed governor of newly acquired land, name your city, and plan roads, cottages, farms, workshops and services on a tile map, watch the demand bars and trade with neighboring towns. A simple strategy and town planning game.">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;700&family=Pixelify+Sans:wght@500&display=swap" rel="stylesheet">
+<style>
+/* layout: top ledger bar, full map, bottom build bar */
+:root{--night:#1b2a47;--night2:#25385c;--line:#48608c;--vellum:#f1ead6;--dim:#b9c3da;--gold:#e0b04a;color-scheme:dark;
+--display:'Pixelify Sans',monospace;--body:'Alegreya Sans',system-ui,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--night);color:var(--vellum);font:16px/1.4 var(--body)}
+button,input{font:inherit;color:inherit}
+button{background:var(--night2);border:1px solid var(--line);border-radius:2px;padding:6px 10px;cursor:pointer}
+button{box-shadow:inset 0 -3px 0 rgba(0,0,0,.28)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:flex;flex-direction:column;height:100%}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:8px 16px;border-bottom:2px solid var(--gold)}
+#title{font:24px var(--display);background:none;border:0;padding:0;color:var(--gold)}
+#rank{color:var(--dim);font-size:14px}
+#stats{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto;font-variant-numeric:tabular-nums}
+#stats span{color:var(--dim);font-size:14px}#stats b{color:var(--vellum);font-size:16px}
+#stats b.bad{color:#ff9b85}
+#stage{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
+#left{position:absolute;left:10px;top:10px;width:min(340px,calc(100% - 110px));display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
+#quest{pointer-events:auto;background:rgba(27,42,71,.94);border:1px solid var(--gold);border-radius:2px;padding:6px 12px;font-size:14px}
+#quest summary{font:17px var(--display);color:var(--gold);cursor:pointer}
+#quest ul{list-style:none;margin:4px 0;padding:0}#quest li::before{content:'○ ';color:var(--dim)}
+#quest li.ok{color:var(--dim);text-decoration:line-through}#quest li.ok::before{content:'✓ ';color:var(--gold)}
+nav button.locked{opacity:.4}
+#steward{background:rgba(27,42,71,.94);border:1px solid var(--line);border-radius:2px;padding:8px 12px;font-size:15px;pointer-events:none}
+#corner{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#corner button{min-width:40px;background:rgba(27,42,71,.94)}
+#info{position:absolute;left:10px;bottom:10px;max-width:min(320px,calc(100% - 20px));background:var(--night);border:1px solid var(--gold);border-radius:2px;padding:10px 12px;font-size:15px}
+#info h2{font:20px var(--display);margin:0 0 4px}#info p{margin:2px 0}
+nav{border-top:2px solid var(--gold);padding-bottom:env(safe-area-inset-bottom)}
+#cats,#tools{display:flex;gap:6px;overflow-x:auto;padding:6px 10px}
+#cats button{flex:0 0 auto;padding:3px 12px;font-size:14px;border-radius:2px}
+#tools button{flex:0 0 auto;min-width:72px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px}
+nav button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--night);font-weight:700}
+nav canvas{position:static;width:40px;height:40px;cursor:pointer}
+nav button.locked{opacity:.4}
+#demand{position:absolute;right:10px;bottom:10px;width:216px;max-height:calc(100% - 20px);overflow:auto;background:rgba(27,42,71,.95);border:1px solid var(--gold);border-radius:2px;padding:6px 10px}
+#demand summary{font:17px var(--display);color:var(--gold);cursor:pointer}
+#bars button{display:block;width:100%;text-align:left;background:none;border:0;padding:3px 0;font-size:12px;line-height:1.25}
+#bars b{font-size:14px}#bars i{display:block;height:6px;margin:2px 0;background:#0f1a31;border-radius:3px;overflow:hidden}
+#bars u{display:block;height:100%}#bars small{color:var(--dim);font-size:12px}
+#trade{position:fixed;inset:0;background:rgba(12,20,38,.75);display:flex;overflow:auto;padding:16px}
+#tradebox{margin:auto;width:min(440px,100%);background:var(--night);border:2px solid var(--gold);border-radius:2px;padding:16px}
+#tradebox h2,#tradebox h3{font-family:var(--display);color:var(--gold);margin:0}#tradebox h3{margin-top:12px}
+#tradebox p{margin:4px 0;color:var(--dim);font-size:14px}
+#tradebox .deal{display:block;width:100%;text-align:left;margin-top:6px}
+#tradebox .deal.no{opacity:.55}
+@media(max-width:600px){#stats{flex-wrap:nowrap;overflow-x:auto;width:100%;margin-left:0;white-space:nowrap}#demand{width:190px}#info:not([hidden])~#demand{display:none}}
+</style>
+<div id="app">
+<header>
+  <button id="title" title="Rename your city">Your city</button>
+  <div id="rank"></div>
+  <div id="stats"></div>
+</header>
+<div id="stage">
+  <canvas id="map" aria-label="City map"></canvas>
+  <div id="left"><div id="steward" role="status"></div><details id="quest" open hidden><summary></summary><ul></ul></details></div>
+  <div id="corner">
+    <button id="zin" aria-label="Zoom in">+</button>
+    <button id="zout" aria-label="Zoom out">−</button>
+    <button id="undo">Undo</button>
+    <button id="market-btn">Trade</button>
+    <button id="menu">Menu</button>
+  </div>
+  <div id="info" hidden></div>
+  <details id="demand" open><summary></summary><div id="bars"></div></details>
+</div>
+<nav aria-label="Build"><div id="cats"></div><div id="tools"></div></nav>
+</div>
+
+<div id="trade" hidden><div id="tradebox" role="dialog" aria-label="Trade with neighbors"></div></div>
+
+<style>
+#charter{position:fixed;inset:0;background:rgba(12,20,38,.82);display:flex;overflow:auto;padding:16px}
+#scroll{margin:auto;width:min(480px,100%);background:var(--vellum);color:#27201a;border:6px double #8a6a26;border-radius:4px;padding:22px 24px}
+#scroll h1{font:32px var(--display);margin:0 0 6px;text-align:center;color:#1b2a47;text-wrap:balance}
+#scroll p{margin:8px 0}
+#scroll label{display:block;font-weight:700;margin:12px 0 4px}
+#scroll input{width:100%;padding:8px 10px;background:#fffaf0;border:1px solid #8a6a26;border-radius:4px;color:#27201a;font-size:18px}
+#scroll button{background:#e6dcc0;border-color:#8a6a26;color:#27201a}
+#scroll .main{width:100%;background:#1b2a47;color:#f1ead6;font:22px var(--display);padding:10px;margin-top:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#modes button{flex:1;min-width:120px}
+#modes button[aria-pressed=true]{background:#1b2a47;color:#f1ead6}
+#modes button:disabled{opacity:.6;cursor:default}
+#preview{display:block;position:static;width:100%;height:auto;margin:8px 0;border:1px solid #8a6a26;cursor:default}
+#err{color:#9b2410;font-weight:700}
+</style>
+<div id="charter">
+<div id="scroll" role="dialog" aria-labelledby="h">
+  <h1 id="h">By order of the Crown</h1>
+  <p>The kingdom has acquired new land beyond its borders. You have been chosen to govern it. Name your city and plan it well.</p>
+  <button class="main" id="resume" hidden></button>
+  <label for="gov">Your name, Governor</label>
+  <input id="gov" maxlength="24" placeholder="Aldric of Ashford" autocomplete="off">
+  <label for="city">Name of your new city</label>
+  <input id="city" maxlength="24" placeholder="Ravenbrook" autocomplete="off">
+  <label>Your parcel of land</label>
+  <canvas id="preview" width="440" height="320" aria-label="Preview of the land"></canvas>
+  <button id="reroll">Survey other land</button>
+  <label>Game mode</label>
+  <div class="row" id="modes">
+    <button aria-pressed="true">Sandbox</button>
+    <button disabled>Budget (coming soon)</button>
+    <button disabled>Challenges (coming soon)</button>
+  </div>
+  <div id="err" role="alert"></div>
+  <button class="main" id="found">Found the city</button>
+  <button id="back" hidden style="width:100%;margin-top:8px">Return to the map</button>
+</div>
+</div>
+
+<script>
+const W=44,H=32,S=32,KEY='governor.save.v1';
+const $=id=>document.getElementById(id);
+/* cost is unused in sandbox; budget mode will read it */
+const DEF={
+ look:{name:'Inspect'},
+ move:{name:'Move map'},
+ road:{name:'Road',cost:2,drag:1,desc:'Connects buildings. Becomes a bridge over water.'},
+ raze:{name:'Demolish',drag:1,desc:'Removes buildings and trees.'},
+ ranch:{cat:'Food',name:'Ranch',cost:55,road:1,jobs:3,desc:'Cattle for food. Open meadow around it gives more.'},
+ smithy:{cat:'Industry',name:'Smithy',cost:90,road:1,jobs:4,desc:'Turns wood into trade goods. Noisy.'},
+ shop:{cat:'Commerce',name:'Shop',cost:45,drag:1,road:1,jobs:2,range:5,desc:'Daily wares for nearby cottages.'},
+ barber:{cat:'Services',name:'Barber-surgeon',cost:60,road:1,jobs:2,range:6,desc:'Pulls teeth and sets bones for nearby cottages.'},
+ doctor:{cat:'Services',name:"Doctor's office",cost:140,road:1,jobs:3,range:9,desc:'A learned physician. Larger towns expect one.'},
+ guard:{cat:'Services',name:'Guardhouse',cost:90,road:1,jobs:3,range:8,desc:'Guards keep nearby streets safe.'},
+ dungeon:{cat:'Services',name:'Dungeon',cost:200,road:1,jobs:4,desc:'Holds wrongdoers for the whole city. Needs a guardhouse. Only one.'},
+ grave:{cat:'Services',name:'Graveyard',cost:30,road:1,jobs:1,range:10,desc:'A resting place for the departed.'},
+ school:{cat:'Services',name:'School',cost:120,road:1,jobs:3,range:8,desc:'Letters and sums for the children.'},
+ house:{cat:'Housing',name:'Cottage',cost:20,drag:1,road:1,desc:'Homes for settlers. Grows with a well, market and chapel nearby.'},
+ farm:{cat:'Food',name:'Farm',cost:40,drag:1,road:1,jobs:3,desc:'Grows food. More if water is close.'},
+ lumber:{cat:'Industry',name:'Woodcutter',cost:35,road:1,jobs:3,desc:'Needs forest within 2 tiles. Noisy.'},
+ quarry:{cat:'Industry',name:'Quarry',cost:60,road:1,jobs:4,desc:'Needs rock within 2 tiles. Noisy.'},
+ well:{cat:'Housing',name:'Well',cost:15,range:4,desc:'Fresh water for nearby cottages.'},
+ market:{cat:'Commerce',name:'Market',cost:80,road:1,jobs:3,range:7,desc:'Trade for nearby cottages.'},
+ chapel:{cat:'Services',name:'Chapel',cost:100,road:1,jobs:1,range:8,desc:'Faith for nearby cottages.'},
+ tavern:{cat:'Commerce',name:'Tavern',cost:70,road:1,jobs:2,range:6,desc:'Cheer for nearby cottages.'},
+ green:{cat:'Services',name:'Fountain',cost:10,drag:1,range:2,desc:'A fountain ringed with flowers.'},
+ hall:{cat:'Housing',name:"Governor's Hall",cost:300,jobs:4,desc:'Your seat. Only one. Lifts the whole city.'}
+};
+let G=null,tool='road',cam={x:0,y:0,z:1},hover=-1,selected=-1,st={},walkers=[],seed=Math.random()*1e9|0,history=[],stroke=null,cart=null,flash=null;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function land(seed){
+  const R=rng(seed),t=new Array(W*H).fill(0);
+  const blob=(kind,n,size)=>{for(let k=0;k<n;k++){const cx=R()*W,cy=R()*H,r=1.5+R()*size;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(Math.hypot(x-cx,y-cy)+R()*1.6<r&&Math.hypot(x-W/2,y-H/2)>5)t[y*W+x]=kind}};
+  blob(2,16,4);blob(3,6,2.5);
+  let rx=R()<.5?8+R()*7:W-15+R()*7;
+  for(let y=0;y<H;y++){rx+=Math.round(R()*2-1)*.9;rx=Math.max(2,Math.min(W-5,rx));for(let d=0;d<3;d++)t[y*W+(rx|0)+d]=1}
+  return t;
+}
+const idx=(x,y)=>x<0||y<0||x>=W||y>=H?-1:y*W+x;
+const sides=i=>{const x=i%W,y=i/W|0;return[idx(x,y-1),idx(x+1,y),idx(x,y+1),idx(x-1,y)]};
+function near(i,r,test){const x=i%W,y=i/W|0;let n=0;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const j=idx(x+dx,y+dy);if(j>=0&&j!==i&&test(j))n++}return n}
+const hasRoad=i=>sides(i).some(j=>j>=0&&G.b[j]==='road');
+const works=i=>!DEF[G.b[i]].road||hasRoad(i);
+const dist=(a,b)=>Math.hypot(a%W-b%W,(a/W|0)-(b/W|0));
+
+/* service: [population that starts asking, label, buildings that satisfy it, covers whole city] */
+const WANTS={health:[30,'a barber-surgeon',['barber','doctor']],law:[50,'a guardhouse',['guard']],school:[60,'a school',['school']],
+ grave:[80,'a graveyard',['grave']],doctor:[100,"a doctor's office",['doctor']],dungeon:[150,'a dungeon',['dungeon'],true]};
+function survey(){
+  const list={};G.b.forEach((b,i)=>{if(b)(list[b]=list[b]||[]).push(i)});
+  const pop=G.r.reduce((a,b)=>a+b,0),workers=Math.round(pop*.6),on=k=>(list[k]||[]).filter(works);
+  let jobs=0;for(const k in list)if(DEF[k].jobs)jobs+=DEF[k].jobs*on(k).length;
+  const staff=jobs?Math.min(1,workers/jobs):0;
+  let food=0,wood=0,stone=0,goods=0;
+  on('farm').forEach(i=>food+=(18+(near(i,3,j=>G.t[j]===1&&!G.b[j])?6:0))*staff);
+  on('ranch').forEach(i=>food+=(14+near(i,1,j=>!G.t[j]&&!G.b[j]))*staff);
+  on('lumber').forEach(i=>wood+=Math.min(8,near(i,2,j=>G.t[j]===2))*staff);
+  on('quarry').forEach(i=>stone+=Math.min(6,near(i,2,j=>G.t[j]===3))*staff);
+  if(G.stock.wood>0||wood>0)goods=on('smithy').length*5*staff;
+  const need=Math.max(0,pop-20);
+  st={list,pop,workers,jobs,staff,food:Math.round(food),wood:Math.round(wood),stone:Math.round(stone),goods:Math.round(goods),need,
+      fed:food>=need||G.stock.food>0,hall:on('hall').length>0,
+      trade:on('shop').length+on('market').length+on('tavern').length};
+  let sum=0,n=0;(list.house||[]).forEach(i=>{sum+=house(i).mood;n++});
+  st.happy=n?Math.round(sum/n):0;
+}
+function house(i){
+  const has=k=>(st.list[k]||[]).some(j=>dist(i,j)<=DEF[k].range&&works(j));
+  const h={road:hasRoad(i),noisy:near(i,2,j=>['lumber','quarry','smithy'].includes(G.b[j]))>0,miss:[]};
+  for(const k of ['well','market','chapel','tavern','green','shop'])h[k]=has(k);
+  const idle=st.pop>=12&&st.workers>st.jobs?(st.workers-st.jobs)/st.workers:0;
+  h.idle=idle;
+  let m=50+(st.fed?12:-15)+(h.well?14:0)+(h.market?10:0)+(h.chapel?8:0)+(h.tavern?6:0)+(h.shop?4:0)+(h.green?5:0)+(st.hall?5:0)-(h.noisy?15:0)-20*idle;
+  for(const k in WANTS){const[min,label,by,city]=WANTS[k];if(st.pop<min)continue;
+    const ok=city?by.some(b=>(st.list[b]||[]).some(works))&&(st.list.guard||[]).some(works):by.some(has);
+    if(ok)m+=3;else{m-=5;h.miss.push(label)}}
+  h.mood=!h.road?0:Math.max(0,Math.min(100,Math.round(m)));
+  h.big=h.road&&h.well&&h.market&&h.chapel;
+  h.cap=h.big?10:6;
+  return h;
+}
+function season(){
+  const add=(k,v)=>G.stock[k]=Math.max(0,Math.min(500,G.stock[k]+v));
+  add('food',st.food-st.need);add('stone',st.stone);add('goods',st.goods);
+  add('wood',st.wood-(st.goods?(st.list.smithy||[]).length*2:0));
+  G.gold+=Math.floor(st.pop/12)+Math.round(st.trade*2*st.staff);
+}
+const clamp=v=>Math.max(0,Math.min(100,Math.round(v)));
+function demands(){
+  const c=k=>(st.list[k]||[]).filter(works).length,p=st.pop;
+  const room=(st.list.house||[]).filter(hasRoad).reduce((a,i)=>a+house(i).cap,0)-p;
+  const homes=clamp(!c('house')?90:G.camp*12+Math.max(0,st.jobs-st.workers)*6+(room<3?45:0));
+  const served=c('market')*50+c('shop')*20+c('tavern')*25;
+  const com=p<12?0:clamp((1-served/p)*100);
+  const idle=Math.max(0,st.workers-st.jobs);
+  const ind=p<12?0:clamp(idle*8+(!c('lumber')?35:0)+(p>=40&&!c('quarry')?25:0));
+  const ratio=st.need?st.food/st.need:(c('farm')+c('ranch')?2:p>=8?.6:1.2);
+  const food=clamp((1.25-ratio)*90-(G.stock.food>50?30:0));
+  /* services: share of homes still waiting for each one */
+  const homesList=(st.list.house||[]).filter(hasRoad).map(house),needs=[];
+  if(homesList.length){
+    const ask=(label,by,cat,missing)=>{const n=homesList.filter(missing).length;if(n)needs.push({label,cat,share:n/homesList.length,built:by.some(c)})};
+    ask('a well',['well'],'Housing',h=>!h.well);
+    if(p>=30)ask('a chapel',['chapel'],'Services',h=>!h.chapel);
+    for(const k in WANTS){const[min,label,by]=WANTS[k];if(p>=min)ask(label,by,'Services',h=>h.miss.includes(label))}
+  }
+  needs.sort((a,b)=>a.built-b.built||b.share-a.share);
+  const worst=needs[0],serv=worst?clamp(30+70*Math.max(...needs.map(n=>n.share))):0;
+  const servTip=!worst?(homesList.length?'The townsfolk are well looked after.':'No one to serve yet.'):
+    (worst.built?'More homes need '+worst.label+'.':'Build '+worst.label+'.')+(needs.length>1?' ('+(needs.length-1)+' more wanted)':'');
+  const hungry=food>=30&&food>=ind;
+  const work=hungry?'People are hungry. Add farms or ranches.':ind<30?'Food and work are fine.':!c('lumber')?'Add a woodcutter near forest.':p>=40&&!c('quarry')?'Add a quarry near rock.':'Idle hands. Add a smithy or quarry.';
+  return[
+   ['Housing','Housing',homes,homes<30?'Enough homes for now.':!c('house')?'Place cottages beside a road.':G.camp?'Settlers in tents. Add cottages.':'Workers wanted. Add cottages.'],
+   ['Commerce','Commerce',com,com<30?'Townsfolk can buy what they need.':!c('market')?'Build a market.':'Add shops or a tavern.'],
+   ['Industry',hungry?'Food':'Industry',Math.max(ind,food),work],
+   ['Services',worst?worst.cat:'Services',serv,servTip]];
+}
+function demandPanel(){
+  const d=demands(),box=$('bars'),top=d.reduce((a,b)=>b[2]>a[2]?b:a);
+  $('demand').querySelector('summary').textContent='Demands'+(top[2]>=30?': '+top[0].toLowerCase():'');
+  if(!box.children.length)d.forEach(x=>{const b=document.createElement('button');b.innerHTML='<b></b><i><u></u></i><small></small>';b.onclick=()=>showCat(b.dataset.cat);box.append(b)});
+  d.forEach((x,k)=>{const b=box.children[k],u=b.querySelector('u');b.querySelector('b').textContent=x[0];b.querySelector('small').textContent=x[3];b.dataset.cat=x[1];
+    u.style.width=Math.max(4,x[2])+'%';u.style.background=x[2]<30?'#8fc46a':x[2]<65?'#e0b04a':'#e8745f';b.title=x[2]+' out of 100'});
+}
+
+/* trade */
+const TOWNS=[
+ ['Eastmere','A fishing town on the great lake.',[['wood',20,'gold',30],['gold',25,'food',30],['food',40,'settlers',4]]],
+ ['Stonecross','Miners in the western hills.',[['food',30,'gold',35],['gold',30,'stone',20],['goods',8,'settlers',5]]],
+ ['Kingsport',"The Crown's own harbor.",[['stone',20,'gold',35],['goods',10,'gold',55],['gold',60,'settlers',5]]]
+];
+function linked(){
+  const q=[],seen=new Set();
+  G.b.forEach((b,i)=>{const x=i%W,y=i/W|0;if(b==='road'&&(!x||!y||x===W-1||y===H-1)){q.push(i);seen.add(i)}});
+  while(q.length){for(const j of sides(q.pop())){if(j<0)continue;if(G.b[j]==='hall')return true;if(G.b[j]==='road'&&!seen.has(j)){seen.add(j);q.push(j)}}}
+  return false;
+}
+const have=k=>k==='gold'?G.gold:G.stock[k];
+function tradePanel(msg){
+  const box=$('tradebox'),open=linked();
+  box.innerHTML='<h2>Trade with neighbors</h2><p></p><p role="status"></p>';
+  const [info,out]=box.querySelectorAll('p');
+  info.textContent='Gold '+G.gold+' · Food '+G.stock.food+' · Wood '+G.stock.wood+' · Stone '+G.stock.stone+' · Goods '+G.stock.goods;
+  out.textContent=msg||(open?'Your caravans are ready.':"To open trade, run a road from your Governor's Hall to the edge of the map.");
+  out.style.color='#e0b04a';
+  for(const[name,about,deals] of TOWNS){
+    const h=document.createElement('h3'),p=document.createElement('p');h.textContent=name;p.textContent=about;box.append(h,p);
+    for(const[g,gn,r,rn] of deals){const b=document.createElement('button');b.className='deal'+(open&&have(g)>=gn?'':' no');
+      b.textContent='Give '+gn+' '+g+', receive '+rn+' '+r;
+      b.onclick=()=>{const y=box.parentNode.scrollTop;
+        if(!linked())return tradePanel('No road reaches the map edge yet.');
+        if(have(g)<gn)return tradePanel('You need '+gn+' '+g+' for that.');
+        if(r==='settlers'&&G.camp>=20)return tradePanel('House the settlers you have first.');
+        if(g==='gold')G.gold-=gn;else G.stock[g]-=gn;
+        if(r==='gold')G.gold+=rn;else if(r==='settlers')G.camp+=rn;else G.stock[r]=Math.min(500,G.stock[r]+rn);
+        ui();save();tradePanel(name+' sends '+rn+' '+r+'.');box.parentNode.scrollTop=y};
+      box.append(b)}
+  }
+  const c=document.createElement('button');c.textContent='Return to the map';c.style.cssText='width:100%;margin-top:14px';c.onclick=()=>$('trade').hidden=true;box.append(c);
+}
+
+function advice(){
+  const L=st.list,c=k=>(L[k]||[]).length,g=G.gov?'Governor '+G.gov:'Governor';
+  if(!G.founded)return 'Welcome, '+g+'. Choose where your Governor\'s Hall will stand.';
+  if(cart)return 'Your first settlers are on the way.';
+  if(!c('road'))return 'Lay a road from the Hall. Homes and workshops must touch one.';
+  if(G.camp>0&&c('house'))return G.camp+' settlers still sleep in tents. Cottages by a road will take them in.';
+  if(!c('house'))return 'Now raise a few cottages beside the road.';
+  if((L.house||[]).some(i=>!hasRoad(i)))return 'A cottage has no road beside it, so nobody will live there.';
+  if(!c('farm')&&!c('ranch'))return "The Crown's provisions feed only 20 settlers. Build a farm by the road.";
+  if(!st.fed)return 'Your people are going hungry. Build farms or ranches.';
+  for(const k in WANTS)if(st.pop>=WANTS[k][0]&&!WANTS[k][2].some(c))return 'The townsfolk now ask for '+WANTS[k][1]+'.';
+  if(!c('well'))return 'The settlers want a well near their homes.';
+  if(st.pop>=12&&st.workers>st.jobs+3)return 'Idle hands! Build more workplaces.';
+  if(st.jobs>st.workers+5)return 'Workshops stand half empty. Build more cottages.';
+  if(!c('market'))return 'A market would please the townsfolk.';
+  if(!c('chapel'))return 'The people ask for a chapel.';
+  if(!c('hall'))return "Rebuild your Governor's Hall.";
+  return G.name+' prospers. Expand as you see fit.';
+}
+const have2=(k,r)=>G.stock[k]+(r?' ('+(r>0?'+':'')+r+')':'');
+function ui(){
+  survey();
+  const p=st.pop,rank=p>=500?'City':p>=200?'Town':p>=60?'Village':p>=1?'Hamlet':'Unsettled land';
+  const next=p<60?60:p<200?200:p<500?500:0;
+  $('title').textContent=G.name;
+  $('rank').textContent=rank+(next?' · next rank at '+next+' people':'')+' · Year '+(1+(G.season/4|0))+', '+['spring','summer','autumn','winter'][G.season%4];
+  const s=(l,v,bad)=>'<span>'+l+' <b class="'+(bad?'bad':'')+'">'+v+'</b></span>';
+  $('stats').innerHTML=s('People',p)+s('Gold',G.gold)+s('Jobs',Math.min(st.workers,st.jobs)+'/'+st.jobs)+s('Food',have2('food',st.food-st.need),!st.fed)+s('Wood',have2('wood',st.wood))+s('Stone',have2('stone',st.stone))+s('Goods',have2('goods',st.goods))+s('Happiness',p||(st.list.house||[]).length?st.happy+'%':'–',st.happy<40&&p>0);
+  quest();
+  demandPanel();
+  $('steward').textContent=flash&&Date.now()<flash.until?flash.m:advice();
+  inspect();
+}
+function inspect(){
+  const el=$('info'),i=selected;
+  if(i<0||tool!=='look'){el.hidden=true;return}
+  const b=G.b[i];el.hidden=false;
+  let h='<h2>'+(b?DEF[b].name:['Meadow','River','Forest','Rock'][G.t[i]])+'</h2>';
+  if(b==='house'){const o=house(i),want=['well','market','chapel','tavern','shop','green'].filter(k=>!o[k]).map(k=>DEF[k].name.toLowerCase()).concat(o.miss);
+    h+='<p>'+G.r[i]+' of '+o.cap+' residents · '+o.mood+'% happy</p>';
+    if(!o.road)h+='<p>Needs a road beside it.</p>';
+    if(want.length)h+='<p>Wants nearby: '+want.join(', ')+'.</p>';
+    if(o.noisy)h+='<p>Bothered by noisy work next door.</p>';
+    if(!st.fed)h+='<p>Hungry.</p>';
+    if(o.idle>.1)h+='<p>Worried about finding work.</p>';
+  }else if(b){h+='<p>'+DEF[b].desc+'</p>';if(!works(i))h+='<p><b>Not working: no road beside it.</b></p>';}
+  else h+='<p>Open for your plans.</p>';
+  el.innerHTML=h;
+}
+function tick(){
+  if(!G||!$('charter').hidden||!$('trade').hidden||document.hidden)return;
+  survey();
+  (st.list.house||[]).forEach(i=>{const h=house(i);
+    if(G.r[i]>h.cap||(!h.road&&G.r[i]>0))G.r[i]--;
+    else if(G.camp>0&&!cart&&h.road&&G.r[i]<h.cap){G.r[i]++;G.camp--}
+    else if(h.mood>=40&&G.r[i]<h.cap&&Math.random()<h.mood/110)G.r[i]++;
+    else if(h.mood<30&&G.r[i]>0&&Math.random()<.4)G.r[i]--;});
+  if(++G.ticks%5===0){survey();season();G.season++}
+  ui();save();
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));return s&&s.t&&s.t.length===W*H?s:null}catch(e){return null}}
+
+function why(i){
+  const t=G.t[i],b=G.b[i];
+  if(!G.founded&&tool!=='hall')return "Place your Governor's Hall first.";
+  if(tool==='raze')return b||t===2?'':'Nothing to demolish.';
+  if(b)return 'Demolish what stands there first.';
+  if(t===3)return 'Solid rock. Nothing can be built here.';
+  if(t===1&&tool!=='road')return 'Only roads can cross water.';
+  if(tool==='hall'&&G.b.includes('hall'))return "You already have a Governor's Hall.";
+  if(tool==='dungeon'&&G.b.includes('dungeon'))return 'One dungeon is enough.';
+  return '';
+}
+function warn(i){
+  const d=DEF[tool];
+  if(d.road&&!hasRoad(i))return 'No road beside it yet.';
+  if(tool==='lumber'&&!near(i,2,j=>G.t[j]===2&&j!==i))return 'No forest close enough.';
+  if(tool==='smithy'&&!G.stock.wood&&!st.wood)return 'No timber yet. Build a woodcutter.';
+  if(tool==='dungeon'&&!G.b.includes('guard'))return 'It needs a guardhouse to fill it.';
+  if(tool==='quarry'&&!near(i,2,j=>G.t[j]===3))return 'No rock close enough.';
+  return '';
+}
+function build(i){
+  if(i<0||!G||!DEF[tool].desc||(tool!=='raze'&&G.b[i]===tool))return;
+  const no=why(i);if(no)return say(no);
+  if(!stroke){stroke=[];history.push(stroke);if(history.length>60)history.shift()}
+  stroke.push([i,G.t[i],G.b[i],G.r[i]]);
+  if(tool==='raze'){if(G.b[i]){G.b[i]=null;G.r[i]=0}else G.t[i]=0}
+  else{if(G.t[i]===2)G.t[i]=0;G.b[i]=tool;
+    if(tool==='hall'&&!G.founded){G.founded=true;G.camp=8;cart=calm?null:{to:i,p:0};locks();pick('road')}}
+  const no2=tool!=='raze'&&warn(i);if(no2)say(no2);
+  ui();save();
+}
+function undo(){
+  const last=history.pop();stroke=null;
+  if(!last)return say('Nothing to undo.');
+  for(let k=last.length-1;k>=0;k--){const[i,t,b,r]=last[k];if(G.fresh&&G.b[i]==='house'&&b!=='house')G.camp+=G.r[i];G.t[i]=t;G.b[i]=b;G.r[i]=r}
+  if(G.fresh&&!history.length&&!G.b.includes('hall')){G.founded=false;G.camp=0;cart=null;locks();pick('hall')}
+  ui();save();
+}
+function say(m){flash={m,until:Date.now()+3000};$('steward').textContent=m}
+function locks(){for(const b of $('tools').children)b.classList.toggle('locked',!G.founded&&!['hall','look','move'].includes(b.dataset.k))}
+
+/* first charter */
+const GOALS=[
+ ["Raise the Governor's Hall",()=>G.b.includes('hall')],
+ ['Lay 6 road tiles',()=>G.b.filter(b=>b==='road').length>=6],
+ ['Build 4 cottages by a road',()=>(st.list.house||[]).filter(hasRoad).length>=4],
+ ['Start a farm by a road',()=>(st.list.farm||[]).some(works)],
+ ['Dig a well near a cottage',()=>(st.list.house||[]).some(i=>house(i).well)],
+ ['Grow to 30 people',()=>st.pop>=30]
+];
+function quest(){
+  const q=$('quest');q.hidden=!G.done;if(!G.done)return;
+  const was=G.done.length;
+  GOALS.forEach((g,k)=>{if(!G.done.includes(k)&&g[1]())G.done.push(k)});
+  const all=G.done.length===GOALS.length;
+  if(all&&was<GOALS.length){say('The Crown is pleased. '+G.name+' has its charter!');q.open=true}
+  q.querySelector('summary').textContent=all?'First charter complete':'First charter '+G.done.length+'/'+GOALS.length;
+  q.querySelector('ul').innerHTML=all?'<li class="ok">The land is yours to shape.</li>':GOALS.map((g,k)=>'<li class="'+(G.done.includes(k)?'ok':'')+'">'+g[0]+'</li>').join('');
+}
+
+/* drawing: all sprites are original pixel art generated here */
+function poly(c,col,pts){c.fillStyle=col;c.beginPath();pts.forEach((p,k)=>k?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.fill()}
+const rect=(c,col,x,y,w,h)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+const dot=(c,col,x,y,r)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()};
+function disc(c,col,cx,cy,rx,ry){c.fillStyle=col;for(let y=-ry;y<ry;y++){const w=Math.round(rx*Math.sqrt(1-((y+.5)/ry)**2));c.fillRect(cx-w,cy+y,w*2,1)}}
+const INK=[38,26,34];
+function sprite(w,h,fn,line){
+  const s=document.createElement('canvas');s.width=w;s.height=h;const c=s.getContext('2d',{willReadFrequently:true});fn(c);
+  if(line){const im=c.getImageData(0,0,w,h),d=im.data,a=new Uint8Array(w*h);for(let i=0;i<w*h;i++)a[i]=d[i*4+3]>128;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(a[i])continue;
+      if((x&&a[i-1])||(x<w-1&&a[i+1])||(y&&a[i-w])||(y<h-1&&a[i+w])){d.set(INK,i*4);d[i*4+3]=255}}
+    c.putImageData(im,0,0)}
+  return s;
+}
+const speck=(c,R,cols,n,x,y,w,h,pw,ph)=>{for(let k=0;k<n;k++)rect(c,cols[R()*cols.length|0],x+(R()*w|0),y+(R()*h|0),pw||1,ph||1)};
+const GRASS=[0,1,2,3,4,5].map(v=>sprite(32,32,c=>{const R=rng(11+v);rect(c,'#569533',0,0,32,32);
+  speck(c,R,['#4c8a2e','#61a23a'],38,0,0,31,31,2,2);
+  for(let k=0;k<5;k++){const x=2+R()*27|0,y=3+R()*26|0;rect(c,'#7cba45',x,y,1,3);rect(c,'#7cba45',x+2,y+1,1,2);rect(c,'#3f7628',x+1,y+2,1,2)}
+  if(v>3)for(let k=0;k<3;k++){const x=3+R()*24|0,y=3+R()*24|0,col=v===4?'#f6d34a':'#f4efe6';rect(c,col,x,y,2,2);rect(c,col,x+4,y+3,2,2)}}));
+const WATER=sprite(32,32,c=>{const R=rng(5);rect(c,'#2ea9dc',0,0,32,32);speck(c,R,['#2797cc','#3fbbe8'],14,0,0,26,30,6,2)});
+function cobble(c){const R=rng(9);rect(c,'#5f5b58',0,0,32,32);
+  for(let r=0;r<6;r++){let x=-(r%2)*3;while(x<32){const w=5+(R()*3|0),col=['#97928a','#8a857f','#a39e95','#908a80'][R()*4|0];rect(c,col,x+1,r*5+2,w-1,4);rect(c,'#b4afa4',x+1,r*5+2,w-2,1);x+=w}}
+  rect(c,'#8a857f',0,0,32,2);}
+const COBBLE=sprite(32,32,cobble),roads={};
+/* mask bits: N E S W then NE SE SW NW */
+function roadTile(m){return roads[m]||(roads[m]=sprite(32,32,c=>{const R=rng(m+40),keep=(x,y,w,h)=>c.drawImage(COBBLE,x,y,w,h,x,y,w,h);
+  keep(5,5,22,22);if(m&1)keep(5,0,22,5);if(m&2)keep(27,5,5,22);if(m&4)keep(5,27,22,5);if(m&8)keep(0,5,5,22);
+  if((m&3)===3&&m&16)keep(27,0,5,5);if((m&6)===6&&m&32)keep(27,27,5,5);if((m&12)===12&&m&64)keep(0,27,5,5);if((m&9)===9&&m&128)keep(0,0,5,5);
+  const edge=(x,y,h)=>{for(let k=0;k<22;k+=3){const n=R()*3|0;rect(c,R()<.5?'#77726b':'#8a857f',h?x+k:x-n,h?y-n:y+k,h?3:n+1,h?n+1:3)}};
+  if(!(m&1))edge(5,5,true);if(!(m&4))edge(5,28,true);if(!(m&8))edge(5,5);if(!(m&2))edge(28,5);}))}
+const BRIDGE=[0,1].map(v=>sprite(32,32,c=>{
+  const r=(col,a,b,w,h)=>v?rect(c,col,b,a,h,w):rect(c,col,a,b,w,h);
+  r('#9c6b3c',0,6,32,20);for(let a=0;a<32;a+=5)r('#6e4626',a,6,1,20);r('#5a3820',0,4,32,3);r('#5a3820',0,25,32,3);r('#c08a50',0,4,32,1);r('#c08a50',0,25,32,1);}));
+const TREES=[0,1,2,3].map(v=>sprite(36,46,c=>{const R=rng(70+v),apple=v<2;
+  disc(c,'rgba(20,40,15,.3)',18,41,14,4);rect(c,'#6b4528',15,28,6,14);rect(c,'#8a5c34',15,28,2,14);
+  disc(c,'#2c6427',18,20,15,13);disc(c,'#2c6427',9,25,8,7);disc(c,'#2c6427',27,25,8,7);disc(c,'#3a7d2c',17,17,13,11);disc(c,'#4c9433',14,13,8,6);disc(c,'#4c9433',23,19,6,5);
+  speck(c,R,['#66ad3c','#7cba45'],26,7,6,18,16,2,1);speck(c,R,['#23531f','#2c6427'],22,7,20,20,10,2,2);
+  if(apple)for(let k=0;k<7;k++){const x=6+R()*22|0,y=9+R()*19|0;rect(c,'#c8323c',x,y,3,3);rect(c,'#f37a6e',x,y,1,1)}},true));
+const ROCKS=[0,1].map(v=>sprite(32,32,c=>{const R=rng(90+v);const stone=(x,y,rx,ry)=>{disc(c,'#6d6f76',x,y,rx,ry);disc(c,'#92959b',x-1,y-2,rx-2,ry-2);disc(c,'#b7babf',x-3,y-3,Math.max(2,rx-6),Math.max(2,ry-6))};
+  stone(11+v*3,14,9,9);stone(22-v*4,22,8,7);stone(8+v*12,26,4,4)},true));
+
+/* building parts */
+function roof(c,x,y,w,h,col,dark,lite){
+  for(let r=0;r<h;r++){const inset=Math.max(0,4-(r>>1)),X=x+inset,W2=w-inset*2;rect(c,col,X,y+r,W2,1);
+    if(r%4===3)rect(c,dark,X,y+r,W2,1);else if(r%4===0)rect(c,lite,X,y+r,W2,1);
+    if(r%4<3)for(let a=X+((r>>2)%2)*3+2;a<X+W2;a+=6)rect(c,dark,a,y+r,1,1)}
+  rect(c,dark,x+4,y,w-8,2);rect(c,'#5a3820',x,y+h,w,2);
+}
+const win=(c,x,y,lit)=>{rect(c,'#5a3820',x-1,y-1,7,8);rect(c,lit?'#ffd35c':'#6fc3e8',x,y,5,6);rect(c,'#5a3820',x+2,y,1,6);rect(c,'#5a3820',x,y+3,5,1)};
+function wall(c,x,y,w,h,stone){rect(c,stone?'#c9c2b2':'#ecdcb4',x,y,w,h);rect(c,'rgba(60,30,20,.28)',x,y,w,3);
+  if(!stone){for(const a of[x,x+w-2])rect(c,'#7a4a28',a,y,2,h);rect(c,'#7a4a28',x,y+h-4,w,1)}
+  rect(c,'#8d8a85',x,y+h-3,w,3);for(let a=x+3;a<x+w;a+=5)rect(c,'#6b6864',a,y+h-3,1,3)}
+const door=(c,x,y)=>{rect(c,'#5a3820',x,y,8,11);rect(c,'#8a5c34',x+1,y+1,6,10);rect(c,'#5a3820',x+4,y+1,1,10);rect(c,'#ffd35c',x+5,y+6,1,1)};
+const chimney=(c,x,y)=>{rect(c,'#8d8a85',x,y,5,10);rect(c,'#b4afa4',x-1,y,7,2)};
+const RED=['#b9433d','#8c2b30','#d96552'],BLUE=['#3d5f9e','#2a4076','#5f86c2'],GREEN=['#3f8f72','#2b664f','#62b592'],BROWN=['#8d5a36','#653c22','#ad774c'],SLATE=['#66647a','#474558','#89879d'],PLUM=['#7d4a78','#573053','#a06a9a'];
+function cottage(c,cols,o){o=o||{};
+  if(o.tall){chimney(c,23,5);roof(c,1,8,30,14,...cols);wall(c,3,24,26,23);rect(c,'#7a4a28',3,34,26,2);win(c,7,27,1);win(c,20,27,1);door(c,12,36);win(c,5,39);win(c,23,39)}
+  else{chimney(c,23,13);roof(c,1,17,30,14,...cols);wall(c,3,33,26,14,o.stone);door(c,o.doorX||12,36);win(c,5,37);win(c,22,37,o.lit)}
+}
+function awning(c,x,y,w,col){for(let a=0;a<w;a++){const k=(a>>2)%2?'#f3ead8':col;rect(c,k,x+a,y,1,6);if(a%4===1||a%4===2)rect(c,k,x+a,y+6,1,2)}rect(c,'#5a3820',x,y-1,w,1)}
+const stall=(c,x,y,col)=>{rect(c,'#7a4a28',x,y+6,1,9);rect(c,'#7a4a28',x+13,y+6,1,9);awning(c,x,y,14,col);rect(c,'#8a5c34',x,y+11,14,5);['#d9452f','#f2b53a','#6aab3a','#d9452f'].forEach((k,i)=>rect(c,k,x+1+i*3,y+10,3,2))};
+const barrel=(c,x,y)=>{rect(c,'#8a5c34',x,y,6,8);rect(c,'#4d4a50',x,y+2,6,1);rect(c,'#4d4a50',x,y+5,6,1);rect(c,'#c08a50',x+1,y,4,1)};
+const cross=(c,x,y,col)=>{rect(c,col,x+2,y,2,7);rect(c,col,x,y+2,6,2)};
+const flag=(c,x,y,col)=>{rect(c,'#5a3820',x,y,1,10);rect(c,col,x+1,y,7,3);rect(c,col,x+1,y+3,4,2)};
+function tower(c,x,y,w,h){rect(c,'#a9a59a',x,y,w,h);rect(c,'#8d8a85',x+w-4,y,4,h);for(let a=0;a<w;a+=6)rect(c,'#a9a59a',x+a,y-4,4,4);
+  for(let r=y+4;r<y+h;r+=5){rect(c,'#77746d',x,r,w,1);for(let a=x+(r%2?3:7);a<x+w;a+=8)rect(c,'#77746d',a,r-4,1,4)}}
+const BUILD={
+ house:c=>cottage(c,BROWN),
+ house2:c=>cottage(c,RED,{tall:1}),
+ hall:c=>{roof(c,0,12,32,15,...BLUE);rect(c,BLUE[1],11,6,10,8);roof(c,8,3,16,9,...BLUE);wall(c,2,29,28,18);win(c,13,17,1);door(c,12,36);
+   for(const a of[4,23]){rect(c,'#3d5f9e',a,31,5,10);rect(c,'#ffd35c',a+1,34,3,3);rect(c,'#3d5f9e',a+1,41,3,1)}flag(c,15,0,'#e0b04a')},
+ chapel:c=>{rect(c,'#c9c2b2',11,9,10,14);roof(c,8,5,16,7,...RED);rect(c,'#2b2030',14,15,4,6);cross(c,13,-0,'#ffd35c');roof(c,1,21,30,12,...RED);wall(c,3,35,26,12,1);
+   disc(c,'#2b2030',16,41,4,5);rect(c,'#2b2030',12,41,8,6);win(c,5,38,1);win(c,23,38,1)},
+ tavern:c=>{cottage(c,PLUM,{lit:1,doorX:8});barrel(c,22,39);rect(c,'#5a3820',17,33,8,1);rect(c,'#e0b04a',19,34,6,6);rect(c,'#8c2b30',20,35,3,4)},
+ shop:c=>{cottage(c,GREEN);awning(c,2,33,28,'#3f8f72')},
+ smithy:c=>{rect(c,'#77746d',22,6,7,20);rect(c,'#4d4a50',21,6,9,3);roof(c,1,18,24,13,...SLATE);wall(c,3,33,26,14,1);rect(c,'#2b2030',6,36,11,11);rect(c,'#ff8c32',8,41,7,6);rect(c,'#ffd35c',10,43,3,4);
+   rect(c,'#3a3840',20,39,10,3);rect(c,'#3a3840',23,42,4,5)},
+ barber:c=>{cottage(c,BROWN,{doorX:8});rect(c,'#f3ead8',24,31,4,15);for(let a=32;a<46;a+=4){rect(c,'#c8323c',24,a,4,2);rect(c,'#3d5f9e',24,a+2,4,1)}disc(c,'#e0b04a',26,30,3,3)},
+ doctor:c=>{cottage(c,GREEN,{tall:1});disc(c,'#f3ead8',16,15,6,6);cross(c,13,12,'#c8323c')},
+ school:c=>{rect(c,'#ecdcb4',11,8,10,14);roof(c,8,3,16,7,...BLUE);disc(c,'#e0b04a',16,16,3,3);roof(c,1,21,30,12,...BLUE);wall(c,3,35,26,12);door(c,12,36);for(const a of[5,22])win(c,a,38,1)},
+ guard:c=>{tower(c,7,19,18,28);flag(c,15,3,'#3d5f9e');win(c,13,25);door(c,12,36)},
+ dungeon:c=>{tower(c,2,28,28,19);tower(c,9,17,14,14);flag(c,15,3,'#8c2b30');rect(c,'#1f1a24',9,33,14,14);for(let a=11;a<23;a+=3)rect(c,'#b7babf',a,33,1,14);rect(c,'#b7babf',9,39,14,1);rect(c,'#1f1a24',13,21,2,5);rect(c,'#1f1a24',18,21,2,5)},
+ lumber:c=>{roof(c,1,19,20,12,...GREEN);rect(c,'#8a5c34',3,33,16,14);for(let y=36;y<47;y+=4)rect(c,'#653c22',3,y,16,1);door(c,7,36);
+   for(const[a,b]of[[22,42],[28,42],[25,37]]){disc(c,'#8a5c34',a,b+1,3,4);disc(c,'#e3bf86',a,b+1,2,3)}rect(c,'#7a4a28',22,27,2,8);rect(c,'#b7babf',20,25,6,4)},
+ quarry:c=>{disc(c,'#77746d',16,37,15,10);disc(c,'#55524e',16,38,11,7);for(const[a,b]of[[3,31],[20,39],[21,29],[9,38]]){rect(c,'#c4c6c9',a,b,8,6);rect(c,'#92959b',a,b+4,8,2)}
+   rect(c,'#7a4a28',4,13,2,19);rect(c,'#7a4a28',4,13,13,2);rect(c,'#4d4a50',15,15,1,9);rect(c,'#c4c6c9',12,24,7,5)},
+ well:c=>{disc(c,'#8d8a85',16,40,11,7);disc(c,'#b4afa4',16,38,11,5);disc(c,'#2ea9dc',16,38,7,3);rect(c,'#7a4a28',6,24,2,15);rect(c,'#7a4a28',24,24,2,15);roof(c,3,18,26,8,...RED);rect(c,'#4d4a50',15,28,1,7);rect(c,'#8a5c34',13,33,5,4)},
+ market:c=>{rect(c,'#908a80',1,19,30,28);for(let y=22;y<47;y+=5)rect(c,'#6b6864',1,y,30,1);stall(c,2,18,'#c8323c');stall(c,17,22,'#3d5f9e');stall(c,6,32,'#c98f1d');barrel(c,24,39)},
+ green:c=>{disc(c,'#8d8a85',16,35,13,9);disc(c,'#2ea9dc',16,35,10,6);rect(c,'#b4afa4',14,25,4,11);disc(c,'#b4afa4',16,25,6,3);disc(c,'#8fdcf5',16,23,4,2);rect(c,'#d8f6ff',15,18,2,5);
+   for(const[a,b,k]of[[2,18,'#f6d34a'],[27,19,'#e8748a'],[3,45,'#e8748a'],[27,44,'#f4efe6'],[14,46,'#f6d34a']]){rect(c,k,a,b,3,3);rect(c,'#2c6427',a+1,b+3,1,2)}},
+ ranch:c=>{rect(c,'#a98a55',2,19,28,27);speck(c,rng(3),['#96783f','#bfa066'],30,2,19,26,25,2,2);
+   for(const[a,b]of[[5,24],[16,35]]){rect(c,'#f3ead8',a,b,11,7);rect(c,'#3a2a20',a+3,b,4,4);rect(c,'#3a2a20',a+9,b-2,5,6);rect(c,'#e8a0a0',a+11,b+2,3,2);rect(c,'#3a2a20',a+1,b+7,2,3);rect(c,'#3a2a20',a+8,b+7,2,3)}
+   for(const y of[18,44]){rect(c,'#c08a50',1,y,30,2);for(let a=1;a<31;a+=7)rect(c,'#8a5c34',a,y-2,3,5)}for(const a of[1,28])for(let y=20;y<44;y+=7)rect(c,'#8a5c34',a,y,3,5)},
+ grave:c=>{rect(c,'#4f7a38',2,18,28,28);for(const[a,b]of[[5,22],[18,21],[11,33],[22,34]]){disc(c,'#b7babf',a+3,b+3,4,3);rect(c,'#b7babf',a-1,b+3,8,7);cross(c,a,b+2,'#6d6f76');rect(c,'#6b4a30',a-1,b+10,8,3)}
+   for(let a=2;a<30;a+=4)rect(c,'#3a3840',a,42,1,5);rect(c,'#3a3840',2,43,28,1)},
+ farm:c=>{rect(c,'#a5651f',1,17,30,30);for(let y=19;y<46;y+=6){for(let x=2;x<30;x+=3){rect(c,'#f0a830',x,y,2,4);rect(c,'#ffd35c',x,y-1,1,2)}rect(c,'#7d4a18',1,y+4,30,1)}},
+ farm2:c=>{rect(c,'#8a5a35',1,17,30,30);for(let y=19;y<45;y+=7){rect(c,'#6b4226',1,y+5,30,2);for(let x=3;x<29;x+=7){disc(c,'#3a7d2c',x+2,y+2,3,3);rect(c,'#7cba45',x+1,y,2,2)}}
+   for(let a=1;a<31;a+=6)rect(c,'#c08a50',a,45,2,3);rect(c,'#c08a50',1,46,30,1)}
+};
+const SPR={};for(const k in BUILD)SPR[k]=sprite(32,48,BUILD[k],true);
+const INK_HEX='#261a22';
+const FOLK=['#3d5f9e','#b9433d','#3f8f72','#c98f1d','#7d4a78'].map((col,v)=>sprite(10,15,c=>{rect(c,v%2?'#5a3820':'#e8c15a',2,1,6,3);rect(c,'#f0c49a',3,3,4,4);rect(c,INK_HEX,3,4,1,1);rect(c,INK_HEX,6,4,1,1);rect(c,col,2,7,6,5);rect(c,'#f0c49a',1,8,1,3);rect(c,'#f0c49a',8,8,1,3);rect(c,'#4a3626',3,12,1,2);rect(c,'#4a3626',6,12,1,2)},true));
+/* x,y is the tile's top-left; building sprites stand 16px taller than the tile */
+function art(c,k,x,y,o){
+  o=o||{};
+  if(k==='road'){c.drawImage(o.water?BRIDGE[o.upright?1:0]:roadTile(o.mask===undefined?10:o.mask),x,y)}
+  else if(SPR[k]){const v=k==='house'&&o.big?'house2':k==='farm'&&o.alt?'farm2':k;c.drawImage(SPR[v],x,y-16)}
+  else if(k==='raze'){c.strokeStyle='#e8745f';c.lineWidth=5;c.beginPath();c.moveTo(x+7,y+7);c.lineTo(x+25,y+25);c.moveTo(x+25,y+7);c.lineTo(x+7,y+25);c.stroke()}
+  else if(k==='look'){c.strokeStyle='#f1ead6';c.lineWidth=3;c.beginPath();c.arc(x+13,y+13,8,0,7);c.moveTo(x+19,y+19);c.lineTo(x+27,y+27);c.stroke()}
+  else if(k==='move'){const q=[[16,2],[30,16],[16,30],[2,16]];poly(c,'#f1ead6',q.map(p=>[x+p[0],y+p[1]]));dot(c,'#25385c',x+16,y+16,5)}
+}
+function badge(c,x,y){const o=(col,r)=>poly(c,col,[[x-r/2,y-r],[x+r/2,y-r],[x+r,y-r/2],[x+r,y+r/2],[x+r/2,y+r],[x-r/2,y+r],[x-r,y+r/2],[x-r,y-r/2]]);
+  o('#1f1a24',8);o('#e8e2d0',7);o('#2a3450',5);rect(c,'#ff7a5c',x-1,y-4,2,5);rect(c,'#ff7a5c',x-1,y+2,2,2)}
+const cv=$('map'),cx=cv.getContext('2d');
+function draw(){
+  requestAnimationFrame(draw);
+  if(!G)return;
+  const w=cv.clientWidth,h=cv.clientHeight,d=devicePixelRatio||1,now=calm?0:performance.now();
+  if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+  cx.setTransform(d,0,0,d,0,0);rect(cx,'#14203a',0,0,w,h);cx.imageSmoothingEnabled=false;
+  cx.translate(Math.round((w/2-cam.x*cam.z)*d)/d,Math.round((h/2-cam.y*cam.z)*d)/d);cx.scale(cam.z,cam.z);
+  const vw=w/cam.z/2+S,vh=h/cam.z/2+S,vis=[];
+  for(let y=Math.max(0,(cam.y-vh)/S|0);y<Math.min(H,(cam.y+vh)/S+2);y++)for(let x=Math.max(0,(cam.x-vw)/S|0);x<Math.min(W,(cam.x+vw)/S+1);x++)vis.push(y*W+x);
+  const isRoad=j=>j>=0&&G.b[j]==='road';
+  for(const i of vis){const tx=i%W,ty=i/W|0,x=tx*S,y=ty*S,n=(tx*73+ty*151+tx*ty*13)%101;
+    if(G.t[i]===1){cx.drawImage(WATER,x,y);
+      sides(i).forEach((j,k)=>{if(j<0||G.t[j]===1)return;const bar=(col,a,b)=>k===0?rect(cx,col,x,y+a,S,b):k===2?rect(cx,col,x,y+S-a-b,S,b):k===3?rect(cx,col,x+a,y,b,S):rect(cx,col,x+S-a-b,y,b,S);
+        bar('#6b4a30',0,3);bar('#c9a86a',3,2);bar('#a8e4f7',5,1)});
+      const p=(now/1400+n*.17)%3;if(p<1)rect(cx,'#d8f6ff',x+4+n%20,y+6+n%19,p<.5?3:6,1)}
+    else cx.drawImage(GRASS[n<8?4:n<13?5:n%4],x,y);
+    if(G.b[i]==='road'){const s=sides(i);
+      if(G.t[i]===1)art(cx,'road',x,y,{water:1,upright:isRoad(s[0])||isRoad(s[2])});
+      else{let m=0;s.forEach((j,k)=>{if(j>=0&&G.b[j])m|=1<<k});[[1,-1],[1,1],[-1,1],[-1,-1]].forEach((p,k)=>{if(isRoad(idx(tx+p[0],ty+p[1])))m|=16<<k});art(cx,'road',x,y,{mask:m})}}}
+  if(DEF[tool].road&&G.founded)for(const i of vis)if(!G.b[i]&&G.t[i]!==1&&G.t[i]!==3&&hasRoad(i))rect(cx,'rgba(255,255,255,.22)',i%W*S+3,(i/W|0)*S+3,26,26);
+  const tents=new Set();
+  if(G.camp>0&&!cart){const hall=G.b.indexOf('hall');if(hall>=0)vis.filter(i=>!G.b[i]&&!G.t[i]&&dist(i,hall)<3.5).sort((a,b)=>dist(a,hall)-dist(b,hall)).slice(0,Math.min(6,Math.ceil(G.camp/2))).forEach(i=>tents.add(i))}
+  /* row by row so taller things overlap what is behind them */
+  const rows={};for(const p of walkers){const a=p.a,b=p.b,px=(a%W+(b%W-a%W)*p.p)*S+11,py=((a/W|0)+((b/W|0)-(a/W|0))*p.p)*S+8;(rows[(py+10)/S|0]=rows[(py+10)/S|0]||[]).push([p.look,px,py])}
+  let row=-1;const people=r=>{for(const[v,px,py]of rows[r]||[])cx.drawImage(FOLK[v],Math.round(px),Math.round(py))};
+  for(const i of vis){const tx=i%W,ty=i/W|0,x=tx*S,y=ty*S,b=G.b[i],n=(tx*73+ty*151)%101;
+    if(ty!==row){if(row>=0)people(row);row=ty}
+    if(b&&b!=='road'){art(cx,b,x,y,{big:G.r[i]>6,alt:(tx+ty*3)%4===0});
+      if(b==='house'&&G.r[i]&&!calm)for(let k=0;k<3;k++){const p=(now/2600+k/3+i*.137)%1,big=G.r[i]>6;rect(cx,'rgba(240,240,240,'+(.6*(1-p)).toFixed(2)+')',Math.round(x+24+p*7),Math.round(y-(big?13:5)-p*16),2+(p*4|0),2+(p*4|0))}
+      if(!works(i))badge(cx,x+25,y-6)}
+    else if(!b&&G.t[i]===2)cx.drawImage(TREES[n%4],x-2+(n%5)-2,y-13+(n%3));
+    else if(!b&&G.t[i]===3)cx.drawImage(ROCKS[n%2],x,y);
+    else if(tents.has(i)){poly(cx,'#261a22',[[x+2,y+29],[x+16,y+5],[x+30,y+29]]);poly(cx,'#e9dfc4',[[x+4,y+28],[x+16,y+7],[x+28,y+28]]);poly(cx,'#c4b694',[[x+16,y+7],[x+28,y+28],[x+20,y+28]]);poly(cx,'#5b4128',[[x+11,y+28],[x+16,y+17],[x+21,y+28]])}}
+  if(row>=0)people(row);
+  if(cart){cart.p+=.006;const tx=cart.to%W*S,ty=(cart.to/W|0)*S+S,x=Math.round(tx-(1-cart.p)*11*S),y=Math.round(ty+Math.sin(cart.p*90));
+    rect(cx,'#261a22',x-1,y+12,24,13);rect(cx,'#8a5c34',x,y+14,22,9);poly(cx,'#f1ead6',[[x+1,y+14],[x+5,y+3],[x+17,y+3],[x+21,y+14]]);
+    dot(cx,'#2f2116',x+5,y+25,4);dot(cx,'#2f2116',x+18,y+25,4);
+    rect(cx,'#a8703c',x+26,y+14,12,7);rect(cx,'#a8703c',x+36,y+9,5,8);rect(cx,'#4a331f',x+27,y+21,2,6);rect(cx,'#4a331f',x+35,y+21,2,6);
+    if(cart.p>=1){cart=null;say('Eight settlers have arrived. Give them homes!')}}
+  const focus=hover>=0?hover:selected;
+  if(focus>=0){const x=focus%W*S,y=(focus/W|0)*S,k=tool==='look'?G.b[focus]:tool,r=k&&DEF[k].range;
+    if(r){cx.fillStyle='rgba(255,211,92,.16)';cx.beginPath();cx.arc(x+16,y+16,r*S+4,0,7);cx.fill();cx.strokeStyle='#ffd35c';cx.lineWidth=2;cx.stroke()}
+    if(tool!=='move'){let col='#fff';
+      if(hover>=0&&DEF[tool].desc){const no=why(focus);col=no?'#ff5a44':warn(focus)&&tool!=='raze'?'#ffc53d':'#d8ff8a';
+        if(!no&&tool!=='raze'){cx.globalAlpha=.7;art(cx,tool,x,y);cx.globalAlpha=1}}
+      cx.strokeStyle=col;cx.lineWidth=2;cx.strokeRect(x+1,y+1,30,30)}}
+}
+function stroll(){
+  if(!G||calm)return;
+  const roads=[];G.b.forEach((b,i)=>b==='road'&&roads.push(i));
+  const want=roads.length?Math.min(60,(st.pop||0)/3|0):0;
+  walkers=walkers.filter(w=>G.b[w.a]==='road'&&G.b[w.b]==='road').slice(0,want);
+  if(walkers.length<want){const a=roads[Math.random()*roads.length|0];walkers.push({a,b:a,p:1,prev:a,look:Math.random()*5|0})}
+  for(const w of walkers){w.p+=.045;if(w.p>=1){let n=sides(w.b).filter(j=>j>=0&&G.b[j]==='road');
+    if(n.length>1)n=n.filter(j=>j!==w.a);w.a=w.b;w.b=n.length?n[Math.random()*n.length|0]:w.a;w.p=0}}
+}
+
+/* camera and input */
+function zoom(f){cam.z=Math.max(.75,Math.min(3.5,cam.z*f))}
+function pan(dx,dy){cam.x=Math.max(0,Math.min(W*S,cam.x+dx));cam.y=Math.max(0,Math.min(H*S,cam.y+dy))}
+function tileAt(e){const r=cv.getBoundingClientRect();const x=(e.clientX-r.left-r.width/2)/cam.z+cam.x,y=(e.clientY-r.top-r.height/2)/cam.z+cam.y;return idx(Math.floor(x/S),Math.floor(y/S))}
+const pts=new Map();let down=null,pinch=null;
+cv.addEventListener('pointerdown',e=>{
+  cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===2){down=null;hover=-1;const[a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2};return}
+  stroke=null;hover=tileAt(e);
+  down={x:e.clientX,y:e.clientY,moved:false,pan:e.button>0||tool==='move'||tool==='look',i:tileAt(e),last:-1};
+});
+cv.addEventListener('pointermove',e=>{
+  const p=pts.get(e.pointerId);
+  if(e.pointerType==='mouse'||down)hover=tileAt(e);
+  if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(pinch&&pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y),x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+    zoom(d/(pinch.d||d));pan((pinch.x-x)/cam.z,(pinch.y-y)/cam.z);pinch={d,x,y};return}
+  if(!down)return;
+  if(!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6)return;
+  if(down.pan)pan(-dx/cam.z,-dy/cam.z);
+  else if(DEF[tool].drag){if(!down.moved)build(down.i);const i=tileAt(e);if(i!==down.last){build(i);down.last=i}}
+  down.moved=true;
+});
+function up(e){
+  pts.delete(e.pointerId);if(pts.size<2)pinch=null;
+  if(down&&!down.moved&&e.type==='pointerup'&&e.button===0){if(tool==='look'){selected=down.i;inspect()}else build(down.i)}
+  down=null;stroke=null;if(e.pointerType!=='mouse')hover=-1;
+}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('pointerleave',()=>hover=-1);
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.12:1/1.12)},{passive:false});
+addEventListener('keydown',e=>{
+  if(!$('charter').hidden)return;
+  if(!$('trade').hidden){if(e.key==='Escape')$('trade').hidden=true;return}
+  if(e.key.toLowerCase()==='z'&&e.target.tagName!=='INPUT'){e.preventDefault();return undo()}
+  if(e.ctrlKey||e.metaKey)return;
+  const m={ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0],ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1]}[e.key];
+  if(m){e.preventDefault();pan(m[0]*S*2,m[1]*S*2)}
+  if(e.key==='+'||e.key==='=')zoom(1.2);if(e.key==='-')zoom(1/1.2);
+  if(e.key==='Escape')pick('look');
+});
+function showCat(c){for(const b of $('cats').children)b.setAttribute('aria-pressed',b.textContent===c);
+  for(const b of $('tools').children){const d=DEF[b.dataset.k];b.hidden=!!d.cat&&d.cat!==c}$('tools').scrollLeft=0}
+function pick(k){if(G&&!G.founded&&!['hall','look','move'].includes(k)){say("Place your Governor's Hall first.");return}
+  tool=k;selected=-1;if(DEF[k].cat)showCat(DEF[k].cat);for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.k===k);
+  if(G){inspect();if(DEF[k].desc&&G.founded)say(DEF[k].name+': '+DEF[k].desc);else{flash=null;$('steward').textContent=advice()}}}
+for(const k in DEF){const b=document.createElement('button'),c=document.createElement('canvas');
+  c.width=c.height=80;const g=c.getContext('2d');g.scale(2,2);
+  if(SPR[k]){g.drawImage(GRASS[0],4,6,32,32);g.drawImage(SPR[k],0,0,32,48,6.7,0,26.7,40)}else{g.translate(4,4);art(g,k,0,0)}
+  b.dataset.k=k;b.append(c,k==='hall'?'Hall':DEF[k].name);b.onclick=()=>pick(k);$('tools').append(b)}
+
+for(const c of ['Housing','Food','Industry','Commerce','Services']){const b=document.createElement('button');b.textContent=c;b.onclick=()=>showCat(c);$('cats').append(b)}
+showCat('Housing');
+$('market-btn').onclick=()=>{if(!G)return;survey();tradePanel();$('trade').hidden=false};
+
+/* charter */
+function preview(){
+  const c=$('preview').getContext('2d'),t=land(seed);
+  t.forEach((v,i)=>rect(c,['#569533','#2ea9dc','#2c6427','#92959b'][v],i%W*10,(i/W|0)*10,10,10));
+}
+function enter(){
+  if(G.founded===undefined){G.founded=true;G.camp=0}
+  G.stock=G.stock||{food:0,wood:0,stone:0,goods:0};if(G.gold===undefined)G.gold=100;
+  $('demand').open=cv.clientWidth>600;
+  history=[];stroke=null;cart=null;flash=null;selected=-1;hover=-1;
+  $('charter').hidden=true;cam={x:W*S/2,y:H*S/2,z:cv.clientWidth<600?1.5:2};walkers=[];$('quest').open=cv.clientHeight>420;locks();ui();pick(G.founded?'road':'hall');
+}
+function openCharter(){
+  const s=load();
+  $('resume').hidden=!s;if(s)$('resume').textContent='Continue governing '+s.name;
+  $('back').hidden=!G;$('err').textContent='';armed=false;$('found').textContent='Found the city';
+  $('charter').hidden=false;$('trade').hidden=true;preview();
+}
+let armed=false;
+$('reroll').onclick=()=>{seed=Math.random()*1e9|0;preview()};
+$('resume').onclick=()=>{G=load();enter()};
+$('back').onclick=()=>$('charter').hidden=true;
+$('menu').onclick=openCharter;
+$('undo').onclick=undo;
+$('found').onclick=()=>{
+  const name=$('city').value.trim();
+  if(!name){$('err').textContent='Give your city a name first.';$('city').focus();return}
+  if(load()&&!armed){armed=true;$('err').textContent='This replaces your saved city, '+load().name+'.';$('found').textContent='Replace it and found '+name;return}
+  G={name,gov:$('gov').value.trim(),mode:'sandbox',t:land(seed),b:new Array(W*H).fill(null),r:new Array(W*H).fill(0),season:0,ticks:0,founded:false,fresh:true,camp:0,done:[],gold:100,stock:{food:0,wood:0,stone:0,goods:0}};
+  save();enter();
+};
+$('city').oninput=()=>{$('err').textContent='';armed=false;$('found').textContent='Found the city'};
+$('title').onclick=()=>{
+  const t=$('title'),f=document.createElement('input');f.value=G.name;f.maxLength=24;f.setAttribute('aria-label','City name');
+  f.style.cssText='font:22px var(--display);background:var(--night2);border:1px solid var(--gold);width:12em';
+  t.hidden=true;t.after(f);f.focus();
+  const done=()=>{if(!f.isConnected)return;const v=f.value.trim();f.remove();t.hidden=false;if(v){G.name=v;save();ui()}};
+  f.onblur=done;f.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')done()};
+};
+openCharter();
+setInterval(tick,900);setInterval(stroll,50);draw();
+</script>
+</body>
+</html>
