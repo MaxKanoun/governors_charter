@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Governor's Charter</title>
 <meta name="claude:search" content="A 2D medieval city builder browser game in sandbox mode. You are appointed governor of newly acquired land, name your city, and plan roads, cottages, farms, workshops and services on a tile map, watch the demand bars and trade with neighboring towns. A simple strategy and town planning game.">
-<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;700&family=Pixelify+Sans:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;700&family=Fredoka:wght@500;600;700&family=Pixelify+Sans:wght@500&display=swap" rel="stylesheet">
 <style>
 /* layout: top ledger bar, full map, bottom build bar */
 :root{--night:#1b2a47;--night2:#25385c;--line:#48608c;--vellum:#f1ead6;--dim:#b9c3da;--gold:#e0b04a;color-scheme:dark;
@@ -22,110 +22,135 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 </head>
 <body>
 <style>
-/* layout after ui-ref: resource pills top-left, category tabs down the left, demand cards top-right, building cards along the bottom */
+/* game interface after ref-ui2.png: dark rounded resource pills, flush blue category tabs, stat cards on the right,
+   white tool buttons above a purple building bar with a big BUILD button */
+:root{--ui:'Fredoka',system-ui,sans-serif;--ink:#3a3346;--paper:#f4f2f6;--paper2:#cfc9d6;--dark:rgba(38,34,46,.9);
+ --blue:#1fb0e8;--blue2:#128bc0;--green:#1fc48b;--green2:#12996b;--mint:#8ff0c8;--purple:#3a2b48;--purple2:#42314f;--line2:#2e2239}
+#app,#trade,#ask{font-family:var(--ui)}
 #app{display:flex;flex-direction:column;height:100%}
 #stage{position:relative;flex:1;min-height:0}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
-#hud{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr);gap:8px;padding:8px}
-#hud>*>*,#top,#steward{pointer-events:auto}#steward{pointer-events:none}
-.plate{background:rgba(20,30,54,.94);border:1px solid var(--line);border-radius:2px;box-shadow:0 2px 0 rgba(0,0,0,.35)}
-#top{grid-column:1/4;grid-row:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;pointer-events:none}
-#top>*{pointer-events:auto}
-#citytag{display:flex;align-items:baseline;gap:10px;padding:3px 10px;flex-wrap:wrap}
-#title{font:22px var(--display);background:none;border:0;padding:0;color:var(--gold);box-shadow:none}
-#rank{color:var(--dim);font-size:13px}
-#stats{display:flex;flex-wrap:wrap;gap:5px;font-variant-numeric:tabular-nums}
-.pill{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px 0 0;background:rgba(20,30,54,.94);border:1px solid var(--line);border-radius:2px;box-shadow:0 2px 0 rgba(0,0,0,.35);white-space:nowrap}
-.pill img{width:26px;height:26px;image-rendering:pixelated;background:#2b3e66;border-right:1px solid var(--line);padding:3px}
-.pill b{font-size:15px}.pill b.bad{color:#ff9b85}
-.pill small{font-size:11px;padding:0 4px;border-radius:2px;background:#0f1a31}.pill small.up{color:#8fc46a}.pill small.dn{color:#ff9b85}
+#app button{font-family:var(--ui);border:0;box-shadow:none;color:inherit}
+#app svg{display:block;flex:0 0 auto}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.iconbtn{width:40px;height:40px;padding:0;display:grid;place-items:center;background:rgba(20,30,54,.94);font:20px var(--display)}
-.iconbtn img{width:24px;height:24px;image-rendering:pixelated}
-#steward{grid-column:2;grid-row:2;justify-self:center;align-self:start;max-width:520px;padding:7px 12px;font-size:15px;text-align:center}
-#left{grid-column:1;grid-row:2/4;display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:0;overflow:auto;scrollbar-width:none;max-width:300px;pointer-events:none}
-#cats{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
-#cats button{min-width:104px;text-align:left;padding:5px 12px;font:16px var(--display);background:rgba(20,30,54,.94);border-left:4px solid var(--line);transition:min-width .12s}
-#cats button[aria-pressed=true]{min-width:128px;padding:8px 14px;background:var(--gold);border-color:#fff2c4;color:var(--night)}
-#quest,#garrison{background:rgba(20,30,54,.94);border:1px solid var(--gold);border-radius:2px;padding:6px 12px;font-size:14px}
-#quest summary,#garrison summary{font:16px var(--display);color:var(--gold);cursor:pointer}
-#quest ul,#garrison ul{list-style:none;margin:4px 0;padding:0}#quest li::before,#garrison li::before{content:'○ ';color:var(--dim)}
-#quest li.ok{color:var(--dim);text-decoration:line-through}#quest li.ok::before,#garrison li.ok::before{content:'✓ ';color:var(--gold)}
-#garrison li small{color:#ff9b85}#garrison.ready summary{color:#8fc46a}
-#right{grid-column:3;grid-row:2/4;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;gap:8px;min-height:0;pointer-events:none}
-#demand{width:212px;max-height:100%;overflow:auto;padding:4px 6px}
-#demand summary{font:16px var(--display);color:var(--gold);cursor:pointer;padding:2px 4px}
-#bars{display:flex;flex-direction:column;gap:5px;margin-top:4px}
-#bars button{display:grid;grid-template-columns:34px 1fr;gap:0 7px;align-items:center;width:100%;text-align:left;padding:3px;font-size:12px;line-height:1.2}
-#bars canvas{position:static;grid-row:1/4;width:34px;height:34px;background:#2b3e66;border:1px solid var(--line);image-rendering:pixelated;cursor:pointer}
-#bars b{font-size:14px}#bars i{display:block;height:7px;background:#0f1a31;border:1px solid #0b1325;overflow:hidden}
-#bars u{display:block;height:100%}#bars small{color:var(--dim);font-size:11px}
+#hud{position:absolute;inset:0;pointer-events:none;display:grid;padding:8px;gap:6px 10px;grid-template-columns:auto minmax(0,1fr) auto;
+ grid-template-rows:auto auto auto minmax(0,1fr) auto;grid-template-areas:"top top right" "city . right" "say . right" "left . right" "left act act"}
+#hud>*{pointer-events:auto;min-width:0}
+#top,#left,#right{pointer-events:none!important}#top>*,#left>*,#right>*,#bars>*,#corner>*{pointer-events:auto}
+#top{grid-area:top;display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 16px}
+#stats{display:flex;flex-wrap:wrap;gap:4px 16px}
+.pill{position:relative;display:flex;align-items:center;height:34px;min-width:150px;padding-right:14px;margin-bottom:16px;border-radius:17px;background:var(--dark);color:#fff}
+.pill .ri svg{width:34px;height:34px}
+.pill b{flex:1;text-align:right;font-size:18px;font-weight:700;padding-left:10px;font-variant-numeric:tabular-nums}
+.pill small{position:absolute;top:31px;left:50%;transform:translateX(-50%);padding:1px 9px;border-radius:0 0 8px 8px;background:var(--paper);color:var(--ink);font-size:12px;font-weight:600;white-space:nowrap}
+.pill small.bad{background:#e0404a;color:#fff}
+.round{width:36px;height:36px;border-radius:50%!important;background:var(--paper)!important;color:var(--ink)!important;display:grid;place-items:center;box-shadow:0 3px 0 var(--paper2)!important;padding:0}
+.round svg{width:24px;height:24px}
+#citytag{grid-area:city;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.45),0 0 6px rgba(0,0,0,.4);pointer-events:none}
+#title{font-size:21px;font-weight:700;background:none;padding:0;pointer-events:auto;text-shadow:inherit}
+#rank{font-size:13px;font-weight:600}
+#steward{grid-area:say;justify-self:start;max-width:300px;padding:9px 14px;border-radius:12px;background:var(--dark);color:#fff;font-size:14px;font-weight:500;line-height:1.35;pointer-events:none}
+#left{grid-area:left;display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:0;overflow:auto;scrollbar-width:none;margin-left:-8px;padding-left:8px;padding-bottom:4px}
+#quest,#garrison{max-width:300px;padding:6px 14px;border-radius:12px;background:var(--dark);color:#fff;font-size:13px}
+#quest summary,#garrison summary{list-style:none;cursor:pointer;color:#2fd08a;font-size:14px;font-weight:600;padding:2px 0}
+#quest summary::-webkit-details-marker,#garrison summary::-webkit-details-marker{display:none}
+#quest summary::before,#garrison summary::before{content:'▸ '}#quest[open] summary::before,#garrison[open] summary::before{content:'▾ '}
+#quest ul,#garrison ul{list-style:none;margin:4px 0 2px;padding:0}#quest li::before,#garrison li::before{content:'○ ';color:#b9b2c6}
+#quest li.ok{color:#b9b2c6;text-decoration:line-through}#quest li.ok::before,#garrison li.ok::before{content:'✓ ';color:#2fd08a}
+#garrison li small{color:#ff8a8f}#garrison.ready summary{color:#2fd08a}#garrison:not(.ready) summary{color:#ffc24a}
+#cats{display:flex;flex-direction:column;gap:6px;margin-left:-8px}
+#cats button{display:flex;align-items:center;gap:9px;width:150px;height:38px;padding:0 12px 0 14px;border-radius:0 12px 12px 0;background:var(--blue);color:#fff;
+ font-size:15px;font-weight:600;text-transform:uppercase;letter-spacing:.02em;box-shadow:inset 0 -4px 0 var(--blue2);cursor:pointer}
+#cats button svg{width:18px;height:18px}
+#cats button[aria-pressed=true]{background:var(--green);box-shadow:inset 0 -4px 0 var(--green2),0 0 0 2px var(--mint)}
+#right{grid-area:right;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;gap:8px;min-height:0}
+#bars{display:flex;flex-direction:column;gap:8px;flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:none}
+.sc{display:block;width:196px;padding:0;background:none;text-align:right;cursor:pointer}
+.sc .row{position:relative;display:block;height:46px}
+.sc .ic{position:absolute;left:0;top:0;z-index:1;width:46px;height:46px;border-radius:10px;background:var(--paper);display:grid;place-items:center;box-shadow:0 3px 0 var(--paper2)}
+.sc .ic svg{width:28px;height:28px}
+.sc .bar{position:absolute;left:36px;right:0;top:4px;height:40px;border-radius:0 9px 9px 0;transition:background .3s}
+.sc .v{position:absolute;right:10px;top:3px;color:#fff;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.sc .track{position:absolute;left:22px;right:10px;bottom:7px;height:5px;border-radius:3px;background:rgba(0,0,0,.3)}
+.sc .track i{position:absolute;bottom:3px;width:0;height:0;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top:7px solid #fff;transition:left .3s}
+.sc .tip{display:block;margin-top:5px;color:#fff;font-size:12px;font-weight:600;line-height:1.25;text-shadow:0 1px 0 rgba(0,0,0,.6),0 0 4px rgba(0,0,0,.5)}
 #corner{display:flex;flex-direction:column;gap:6px}
-#info{position:absolute;left:8px;bottom:8px;max-width:min(320px,calc(100% - 70px));background:var(--night);border:1px solid var(--gold);border-radius:2px;padding:10px 12px;font-size:15px;pointer-events:auto}
-#info h2{font:20px var(--display);margin:0 0 4px}#info p{margin:2px 0}
-nav{display:flex;align-items:stretch;border-top:2px solid var(--gold);background:#16223d;padding-bottom:env(safe-area-inset-bottom)}
-#tools{flex:1;display:flex;gap:8px;overflow-x:auto;padding:26px 10px 8px;min-width:0}
-.card{position:relative;flex:0 0 auto;width:96px;display:flex;flex-direction:column;align-items:center;padding:0;background:var(--night2);overflow:visible}
-.card .stat{font-size:11px;color:#8fc46a;height:16px;padding-top:2px}
-.card canvas{position:static;width:80px;height:96px;image-rendering:pixelated;cursor:pointer}
-.card .nm{align-self:stretch;margin-top:3px;padding:3px 2px;background:#0f1a31;font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card[aria-pressed=true]{transform:translateY(-8px);border-color:var(--gold);background:#2e4570;box-shadow:0 6px 0 rgba(0,0,0,.35)}
-.card[aria-pressed=true] .nm{background:var(--gold);color:var(--night);font-weight:700}
-.card[aria-pressed=true]::before{content:attr(title);position:absolute;bottom:calc(100% + 2px);left:50%;transform:translateX(-50%);white-space:nowrap;font:13px var(--display);color:var(--gold);background:var(--night);border:1px solid var(--gold);padding:1px 6px}
-.card.locked canvas{filter:grayscale(1) brightness(.6)}.card.locked .nm{color:var(--dim)}
-.card.locked::after{content:'';position:absolute;left:50%;top:44px;width:24px;height:24px;margin-left:-12px;background:var(--lock) center/contain no-repeat;image-rendering:pixelated}
-#actions{flex:0 0 auto;display:grid;grid-template-columns:repeat(2,52px);gap:6px;padding:10px 10px 8px 8px;border-left:2px solid var(--line);align-content:center}
-#actions button{height:52px;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;line-height:1}
-#actions canvas{position:static;width:28px;height:28px;cursor:pointer}
-#actions button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--night);font-weight:700}
-#actions button.locked{opacity:.4}
-nav.folded #tools{display:none}nav.folded{justify-content:flex-end}
-#trade,#ask{position:fixed;inset:0;background:rgba(12,20,38,.75);display:flex;overflow:auto;padding:16px}
-#tradebox,#askbox{margin:auto;width:min(440px,100%);background:var(--night);border:2px solid var(--gold);border-radius:2px;padding:16px}
-#tradebox h2,#tradebox h3{font-family:var(--display);color:var(--gold);margin:0}#tradebox h3{margin-top:12px}
-#tradebox p{margin:4px 0;color:var(--dim);font-size:14px}
-#tradebox .deal{display:block;width:100%;text-align:left;margin-top:6px}
-#tradebox .deal.no{opacity:.55}
-#tradebox h3 small{font:14px var(--body);margin-left:8px;padding:1px 6px;border:1px solid}#tradebox .on{color:#8fc46a}#tradebox .off{color:#ff9b85}
-#askbox h2{font-family:var(--display);color:var(--gold);margin:0 0 6px}#askbox .danger{background:#8c2b30;border-color:#e8745f}
+.zoom{width:34px;height:34px;border-radius:9px!important;background:rgba(38,34,46,.85)!important;color:#fff!important;font-size:22px;font-weight:700;padding:0;line-height:1}
+#actrow{grid-area:act;justify-self:end;align-self:end;display:flex;gap:6px}
+#actions{display:flex;gap:6px}
+.act{width:52px;height:46px;padding:0;border-radius:10px!important;background:var(--paper)!important;color:var(--ink)!important;box-shadow:0 4px 0 var(--paper2)!important;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;cursor:pointer}
+.act svg{width:21px;height:21px}
+.act[aria-pressed=true]{background:var(--green)!important;color:#fff!important;box-shadow:0 4px 0 var(--green2)!important}
+.act.locked{opacity:.45}
+#info{position:absolute;left:8px;bottom:8px;max-width:min(320px,calc(100% - 16px));padding:10px 14px;border-radius:12px;background:rgba(38,34,46,.96);color:#fff;font-size:14px;z-index:2}
+#info h2{font-size:19px;font-weight:700;margin:0 0 4px;color:#2fd08a}#info p{margin:2px 0}
+nav{display:flex;align-items:stretch;background:var(--purple);border-bottom:5px solid var(--green);padding-bottom:env(safe-area-inset-bottom);color:#fff}
+#tools{flex:1;display:flex;overflow-x:auto;min-width:0;scrollbar-width:thin;scrollbar-color:#5a4470 transparent}
+.card{flex:0 0 auto;width:112px;display:flex;flex-direction:column;align-items:center;padding:10px 0 0!important;background:var(--purple2)!important;border-right:2px solid var(--line2)!important;border-radius:0!important;cursor:pointer}
+.card .nm{font-size:13px;font-weight:600;white-space:nowrap;max-width:104px;overflow:hidden;text-overflow:ellipsis}
+.card .stat{position:relative;z-index:1;text-shadow:0 1px 2px #2e2239;display:flex;align-items:center;gap:5px;height:22px;margin-top:6px;font-size:13px;font-weight:600}
+.card .stat svg{width:15px;height:15px}
+.card canvas{position:static;width:64px;height:96px;margin-top:-14px;image-rendering:pixelated;cursor:pointer}
+.card .price{align-self:stretch;display:flex;align-items:center;justify-content:center;gap:7px;height:32px;margin-top:2px;font-size:16px;font-weight:700}
+.card .price svg{width:20px;height:20px}
+.card.locked canvas{filter:grayscale(1) brightness(.7)}.card.locked .price{background:#7f92aa;font-size:14px}
+.card[aria-pressed=true]{background:#5a4470!important;box-shadow:inset 0 4px 0 var(--green)!important}
+.card[aria-pressed=true] .price{background:var(--green)}
+#navside{flex:0 0 auto;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;gap:10px;padding:10px 12px 12px 14px}
+#fold{width:52px;height:40px;border-radius:10px!important;background:var(--paper)!important;color:#8a8494!important;box-shadow:0 4px 0 var(--paper2)!important;display:grid;place-items:center;padding:0}
+#fold svg{width:24px;height:24px}
+#buildbtn{width:90px;height:82px;border-radius:14px!important;background:var(--green)!important;border:3px solid var(--mint)!important;box-shadow:0 4px 0 var(--green2)!important;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#fff!important;font-size:15px;font-weight:700;padding:0}
+#buildbtn svg{width:40px;height:40px}
+nav.folded #tools,nav.folded #fold{display:none}nav.folded{justify-content:flex-end}
+#trade,#ask{position:fixed;inset:0;background:rgba(20,16,28,.7);display:flex;overflow:auto;padding:16px}
+#tradebox,#askbox{margin:auto;width:min(440px,100%);background:var(--purple);color:#fff;border-radius:16px;padding:18px;box-shadow:0 6px 0 var(--line2)}
+#tradebox h2,#tradebox h3,#askbox h2{font-weight:700;margin:0}#tradebox h2,#askbox h2{font-size:22px}#tradebox h3{margin-top:14px;font-size:18px;display:flex;align-items:center}
+#tradebox p,#askbox p{margin:4px 0;color:#d9d2e3;font-size:14px}
+#tradebox button,#askbox button{font-family:var(--ui);font-weight:600;border:0;border-radius:10px;background:var(--paper);color:var(--ink);box-shadow:0 4px 0 var(--paper2);padding:8px 12px;cursor:pointer}
+#tradebox .deal{display:block;width:100%;text-align:left;margin-top:8px}
+#tradebox .deal.no{opacity:.5}
+#tradebox h3 small{font-size:12px;font-weight:600;margin-left:10px;padding:2px 8px;border-radius:8px;color:#fff}#tradebox .on{background:var(--green)}#tradebox .off{background:#e0404a}
+#tradebox>button:last-child{background:var(--green);color:#fff;box-shadow:0 4px 0 var(--green2)}
+#askbox .row{margin-top:12px}#askbox .danger{background:#e0404a;color:#fff;box-shadow:0 4px 0 #a82830}
+@media(max-height:680px) and (min-width:601px){#bars{gap:5px}.sc .tip{margin-top:3px}#cats{gap:4px}#cats button{height:32px;font-size:14px}}
 @media(max-width:600px){
- #hud{gap:6px;padding:6px}
- #steward{grid-column:1/4;font-size:14px;padding:5px 10px}#left,#right{grid-row:3}
- #top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}#stats{grid-column:1/3;grid-row:2}
- #citytag{flex-wrap:nowrap;align-items:center;padding:2px 8px;min-width:0}#title{font-size:18px;flex:0 0 auto}#rank{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
- #stats{gap:4px}.pill{height:24px;gap:3px;padding-right:5px}.pill img{width:22px;height:22px;padding:2px}.pill b{font-size:13px}.pill small{display:none}
- #cats button{min-width:84px;padding:4px 8px;font-size:13px}#cats button[aria-pressed=true]{min-width:96px;padding:6px 10px}
- #demand{width:132px}#bars button{grid-template-columns:26px 1fr;gap:0 5px}#bars canvas{width:26px;height:26px}#bars small{display:none}#bars b{font-size:12px}
- .iconbtn{width:36px;height:36px}
- #tools{gap:6px;padding:24px 6px 6px}.card{width:68px}.card canvas{width:40px;height:48px}.card .nm{font-size:11px}.card .stat{height:14px;font-size:10px}.card.locked::after{top:26px}
- #actions{grid-template-columns:repeat(2,44px);gap:4px;padding:8px 6px 6px}#actions button{height:46px;font-size:10px}#actions canvas{width:24px;height:24px}
- #info:not([hidden])~#right #demand{display:none}}
+ #hud{padding:6px;gap:5px 6px;grid-template-areas:"top top top" "city city city" "say say say" "left . right" "act act act"}
+ #top{gap:2px 8px}#stats{gap:2px 8px}
+ .pill{min-width:0;height:28px;padding-right:9px;margin-bottom:13px}.pill .ri svg{width:28px;height:28px}.pill b{font-size:14px;padding-left:6px}
+ .pill small{top:25px;font-size:10px;padding:0 6px}
+ .round{width:30px;height:30px}.round svg{width:20px;height:20px}
+ #title{font-size:17px}#rank{font-size:11px}
+ #steward{max-width:none;justify-self:stretch;padding:6px 10px;font-size:13px}
+ #cats button{width:118px;height:32px;font-size:12px;gap:7px;padding-left:10px}#cats button svg{width:15px;height:15px}
+ #quest,#garrison{max-width:170px;font-size:12px;padding:4px 10px}#quest summary,#garrison summary{font-size:12px}
+ .sc{width:128px}.sc .row{height:38px}.sc .ic{width:38px;height:38px;border-radius:8px}.sc .ic svg{width:22px;height:22px}
+ .sc .bar{left:30px;height:32px;top:3px}.sc .v{font-size:13px;top:2px;right:7px}.sc .track{left:16px;right:7px;bottom:5px;height:4px}.sc .tip{display:none}
+ .zoom{width:30px;height:30px;font-size:18px}
+ #actrow,#actions{gap:4px}#actrow{justify-self:stretch;justify-content:flex-end}
+ .act{width:46px;height:42px;font-size:9.5px}.act svg{width:18px;height:18px}
+ .card{width:80px}.card .nm{font-size:11px;max-width:74px}.card .stat{font-size:11px;height:18px;margin-top:3px}.card .stat svg{width:12px;height:12px}
+ .card canvas{width:48px;height:72px;margin-top:-10px}.card .price{height:26px;font-size:13px}.card .price svg{width:16px;height:16px}.card.locked .price{font-size:10px;gap:4px;white-space:nowrap}
+ #navside{padding:8px 8px 8px 8px;gap:8px}#fold{width:44px;height:34px}#buildbtn{width:66px;height:62px;font-size:12px}#buildbtn svg{width:28px;height:28px}}
 </style>
 <div id="app">
 <div id="stage">
   <canvas id="map" aria-label="City map"></canvas>
   <div id="hud">
-    <header id="top">
-      <div id="citytag" class="plate"><button id="title" title="Rename your city">Your city</button><span id="rank"></span></div>
-      <div id="stats"></div>
-      <button id="menu" class="iconbtn" aria-label="Menu" title="Menu"></button>
-    </header>
-    <div id="steward" class="plate" role="status"></div>
-    <div id="info" hidden></div>
-    <div id="left"><div id="cats" role="group" aria-label="Building categories"></div><details id="quest" open hidden><summary></summary><ul></ul></details><details id="garrison" open hidden><summary></summary><ul></ul></details></div>
+    <header id="top"><div id="stats"></div><button id="menu" class="round" aria-label="Menu" title="Menu"></button></header>
+    <div id="citytag"><button id="title" title="Rename your city">Your city</button><span id="rank"></span></div>
+    <div id="steward" role="status"></div>
+    <div id="left"><details id="quest" hidden><summary></summary><ul></ul></details><details id="garrison" hidden><summary></summary><ul></ul></details><div id="cats" role="group" aria-label="Building categories"></div></div>
     <div id="right">
-      <details id="demand" class="plate" open><summary></summary><div id="bars"></div></details>
-      <div id="corner">
-        <button id="zin" class="iconbtn" aria-label="Zoom in" title="Zoom in">+</button>
-        <button id="zout" class="iconbtn" aria-label="Zoom out" title="Zoom out">−</button>
-        <button id="undo" class="iconbtn" aria-label="Undo" title="Undo (Z)"></button>
-        <button id="market-btn" class="iconbtn" aria-label="Trade" title="Trade"></button>
-        <button id="fold" class="iconbtn" aria-label="Hide building cards" title="Hide building cards" aria-expanded="true">×</button>
-      </div>
+      <div id="bars" aria-label="City needs"></div>
+      <div id="corner"><button id="zin" class="zoom" aria-label="Zoom in" title="Zoom in">+</button><button id="zout" class="zoom" aria-label="Zoom out" title="Zoom out">−</button></div>
     </div>
+    <div id="actrow"><div id="actions" role="group" aria-label="Map tools"></div><button id="undo" class="act" title="Undo (Z)"></button><button id="market-btn" class="act" title="Trade with neighbors"></button></div>
+    <div id="info" hidden></div>
   </div>
 </div>
-<nav aria-label="Build"><div id="tools"></div><div id="actions"></div></nav>
+<nav aria-label="Build"><div id="tools"></div><div id="navside"><button id="fold" aria-label="Hide building cards" title="Hide building cards" aria-expanded="true"></button><button id="buildbtn" title="Build"></button></div></nav>
 </div>
 
 <div id="trade" hidden><div id="tradebox" role="dialog" aria-label="Trade with neighbors"></div></div>
@@ -217,7 +242,7 @@ const DEF={
  mtower:{hide:1,name:'Garrison tower',desc:'A corner tower of the military area. Remove the whole area from the Military tab.'}
 };
 const MIL=Object.keys(DEF).filter(k=>DEF[k].mil),MFORT=['mwall','mtower','mgate'];
-let SC=[],TW={},carts=[],lastLinks=null,lastReady=null,anchor=-1,areaDrag=null,curCat='Housing';
+let lastBuild='house',SC=[],TW={},carts=[],lastLinks=null,lastReady=null,anchor=-1,areaDrag=null,curCat='Housing';
 let G=null,tool='road',cam={x:0,y:0,z:1},hover=-1,selected=-1,st={},walkers=[],seed=Math.random()*1e9|0,history=[],stroke=null,cart=null,flash=null;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -399,12 +424,17 @@ function demands(){
    ['Industry',hungry?'Food':'Industry',Math.max(ind,food),work],
    ['Services',worst?worst.cat:'Services',serv,servTip]];
 }
+/* stat cards on the right: people, trade, work, wellbeing; bar colour and marker follow the demand for each */
+const CARDS=[['person','People'],['bag','Shops'],['case','Jobs'],['heart','Happiness']];
 function demandPanel(){
-  const d=demands(),box=$('bars'),top=d.reduce((a,b)=>b[2]>a[2]?b:a);
-  $('demand').querySelector('summary').textContent='Demands'+(top[2]>=30?': '+top[0].toLowerCase():'');
-  if(!box.children.length)d.forEach(x=>{const b=document.createElement('button');b.innerHTML='<b></b><i><u></u></i><small></small>';b.prepend(tile({Housing:'house',Commerce:'market',Industry:'smithy',Services:'chapel'}[x[0]]));b.onclick=()=>showCat(b.dataset.cat);box.append(b)});
-  d.forEach((x,k)=>{const b=box.children[k],u=b.querySelector('u');b.querySelector('b').textContent=x[0];b.querySelector('small').textContent=x[3];b.dataset.cat=x[1];
-    u.style.width=Math.max(4,x[2])+'%';u.style.background=x[2]<30?'#8fc46a':x[2]<65?'#e0b04a':'#e8745f';b.title=x[0]+' demand '+x[2]+' out of 100. '+x[3]});
+  const d=demands(),box=$('bars');
+  if(!box.children.length)CARDS.forEach(([ic])=>{const b=document.createElement('button');b.className='sc';
+    b.innerHTML='<span class="row"><span class="ic">'+ico(ic)+'</span><span class="bar"><b class="v"></b><span class="track"><i></i></span></span></span><span class="tip"></span>';
+    b.onclick=()=>showCat(b.dataset.cat);box.append(b)});
+  const vals=[st.pop,(100-d[1][2])+'%',Math.min(st.workers,st.jobs)+'/'+st.jobs,(st.list.house||[]).length?st.happy+'%':'–'];
+  d.forEach((x,k)=>{const b=box.children[k];b.dataset.cat=x[1];b.querySelector('.v').textContent=vals[k];b.querySelector('.tip').textContent=x[3];
+    b.querySelector('.bar').style.background=x[2]<30?'#1d8f5e':x[2]<65?'#c0841a':'#b3303f';b.querySelector('.track i').style.left=Math.max(3,Math.min(97,x[2]))+'%';
+    b.title=CARDS[k][1]+' '+vals[k]+'. '+x[0]+' demand '+x[2]+' out of 100. '+x[3]});
 }
 
 /* trade */
@@ -478,10 +508,11 @@ function ui(){
   const p=st.pop,rank=p>=500?'City':p>=200?'Town':p>=60?'Village':p>=1?'Hamlet':'Unsettled land';
   const next=p<60?60:p<200?200:p<500?500:0;
   $('title').textContent=G.name;
-  $('rank').textContent=rank+(next?' · next rank at '+next+' people':'')+' · Year '+(1+(G.season/4|0))+', '+['spring','summer','autumn','winter'][G.season%4];
-  /* resource pills: icon tile, value, and the change each season */
-  const s=(ic,l,v,r,bad)=>'<span class="pill" title="'+l+(r?' ('+(r>0?'+':'')+r+' a season)':'')+'"><img alt="" src="'+ICON[ic]+'"><span class="vh">'+l+' </span><b class="'+(bad?'bad':'')+'">'+v+'</b>'+(r?'<small class="'+(r>0?'up':'dn')+'">'+(r>0?'+':'')+r+'</small>':'')+'</span>';
-  $('stats').innerHTML=s('people','People',p)+s('gold','Gold',G.gold)+s('jobs','Jobs',Math.min(st.workers,st.jobs)+'/'+st.jobs)+s('food','Food',G.stock.food,st.food-st.need,!st.fed)+s('wood','Wood',G.stock.wood,st.wood)+s('stone','Stone',G.stock.stone,st.stone)+s('goods','Goods',G.stock.goods,st.goods)+s('happy','Happiness',p||(st.list.house||[]).length?st.happy+'%':'–',0,st.happy<40&&p>0);
+  $('rank').textContent=rank+(next?' · next at '+next:'')+' · Year '+(1+(G.season/4|0))+', '+['spring','summer','autumn','winter'][G.season%4];
+  /* resource pills: round icon, amount, and a tab below with the change each season */
+  const per=v=>(v<0?'':'+')+v+'/season',goldIn=Math.floor(p/12)+Math.round(st.trade*2*st.staff),woodIn=st.wood-(st.goods?(st.list.smithy||[]).length*2:0);
+  const s=(ic,l,v,sub,bad)=>'<span class="pill" title="'+l+': '+v+', '+sub+'"><span class="ri">'+ico(ic)+'</span><span class="vh">'+l+' </span><b>'+v+'</b><small class="'+(bad?'bad':'')+'">'+sub+'</small></span>';
+  $('stats').innerHTML=s('gold','Gold',G.gold,per(goldIn))+s('food','Food',G.stock.food,st.fed?per(st.food-st.need):'Hungry',!st.fed)+s('wood','Wood',G.stock.wood,per(woodIn))+s('stone','Stone',G.stock.stone,per(st.stone))+s('goods','Goods',G.stock.goods,per(st.goods));
   quest();
   demandPanel();
   links();garrisonPanel();locks();
@@ -622,8 +653,9 @@ function askRemove(){
 function say(m){flash={m,until:Date.now()+3000};$('steward').textContent=m}
 const toolBtns=()=>[...$('tools').children,...$('actions').children];
 function locks(){for(const b of toolBtns()){const k=b.dataset.k,d=DEF[k];
-  const why=!G.founded?(['hall','look','move'].includes(k)?'':'Hall first'):G.mil?(k==='marea'?'Area built':''):d.mil||k==='mgate'||k==='mclear'?'Needs area':'';
-  b.classList.toggle('locked',!!why);const nm=b.querySelector('.nm');if(nm)nm.textContent=why||b.dataset.label}}
+  const why=!G.founded?(['hall','look','move'].includes(k)?'':'Hall first'):(k==='hall'||k==='dungeon')&&G.b.includes(k)?'Built':G.mil?(k==='marea'?'Built':''):d.mil||k==='mgate'||k==='mclear'?'Needs area':'';
+  b.classList.toggle('locked',!!why);const pr=b.querySelector('.price');
+  if(pr&&pr.dataset.why!==why){pr.dataset.why=why;pr.innerHTML=why?ico('lock')+why:ico('gold')+'Free'}}}
 
 /* first charter */
 const GOALS=[
@@ -1028,50 +1060,67 @@ addEventListener('keydown',e=>{
   if(e.key==='+'||e.key==='=')zoom(1.2);if(e.key==='-')zoom(1/1.2);
   if(e.key==='Escape')pick('look');
 });
-function showCat(c){curCat=c;for(const b of $('cats').children)b.setAttribute('aria-pressed',b.textContent===c);
+function showCat(c){curCat=c;for(const b of $('cats').children)b.setAttribute('aria-pressed',b.dataset.cat===c);
   for(const b of $('tools').children){const d=DEF[b.dataset.k];b.hidden=!!d.cat&&d.cat!==c}$('tools').scrollLeft=0;fold(false);if(G){quest();garrisonPanel()}}
-function fold(on){const n=document.querySelector('nav'),f=$('fold');n.classList.toggle('folded',on);f.textContent=on?'▲':'×';
-  f.setAttribute('aria-expanded',!on);f.title=on?'Show building cards':'Hide building cards';f.setAttribute('aria-label',f.title)}
+function fold(on){document.querySelector('nav').classList.toggle('folded',on);$('fold').setAttribute('aria-expanded',!on)}
 function pick(k){if(G&&!G.founded&&!['hall','look','move'].includes(k)){say("Place your Governor's Hall first.");return}
   if(k==='mclear'){showCat('Military');return askRemove()}
-  anchor=-1;areaDrag=null;tool=k;selected=-1;if(DEF[k].cat)showCat(DEF[k].cat);for(const b of toolBtns()){b.setAttribute('aria-pressed',b.dataset.k===k);if(b.dataset.k===k&&b.classList.contains('card'))b.scrollIntoView({block:'nearest',inline:'nearest'})}
+  if(DEF[k].cat&&!DEF[k].area)lastBuild=k;anchor=-1;areaDrag=null;tool=k;selected=-1;if(DEF[k].cat)showCat(DEF[k].cat);for(const b of toolBtns()){b.setAttribute('aria-pressed',b.dataset.k===k);if(b.dataset.k===k&&b.classList.contains('card'))b.scrollIntoView({block:'nearest',inline:'nearest'})}
   if(G){inspect();if(DEF[k].desc&&G.founded)say(DEF[k].name+': '+DEF[k].desc);else{flash=null;$('steward').textContent=advice()}
     if(G.founded&&!G.mil&&(DEF[k].mil||k==='mgate'))say('Paint a military area first: choose Paint area and drag a rectangle at least 7×7.');
     if(G.founded&&G.mil&&k==='marea')say('You already have a military area. Use Remove area before painting a new one.')}}
-/* interface icons, 16×16 pixel art */
-const ICON={},ICONS={
- people:c=>{rect(c,'#e8c15a',5,1,6,2);rect(c,'#f0c49a',5,3,6,5);rect(c,INK_HEX,6,5,1,1);rect(c,INK_HEX,9,5,1,1);rect(c,'#3d5f9e',3,9,10,6);rect(c,'#5f86c2',4,9,8,2)},
- gold:c=>{disc(c,'#a87a1e',8,8,6,6);disc(c,'#e0b04a',8,8,5,5);disc(c,'#ffd35c',7,7,3,3);rect(c,'#a87a1e',7,5,2,6)},
- jobs:c=>{rect(c,'#8a5c34',7,6,2,9);rect(c,'#c08a50',7,6,1,9);rect(c,'#77746d',2,2,12,4);rect(c,'#b7babf',2,2,12,1);rect(c,'#4d4a50',12,2,2,4)},
- food:c=>{for(const x of[4,8,12]){rect(c,'#7d4a18',x,8,1,7);rect(c,'#f0a830',x-1,2+(x===8?-1:1),3,6);rect(c,'#ffd35c',x,2+(x===8?-1:1),1,5)}rect(c,'#c98f1d',3,11,11,2)},
- wood:c=>{rect(c,'#8a5c34',1,5,12,7);rect(c,'#653c22',1,8,12,1);disc(c,'#e3bf86',13,8,3,4);rect(c,'#c08a50',12,7,2,2)},
- stone:c=>{disc(c,'#6d6f76',5,11,4,3);disc(c,'#92959b',11,10,4,4);disc(c,'#b7babf',8,6,4,3);rect(c,'#d6d0c3',7,4,2,1)},
- goods:c=>{rect(c,'#c08a50',2,3,12,11);rect(c,'#8a5c34',2,3,12,1);rect(c,'#8a5c34',2,8,12,1);rect(c,'#8a5c34',2,13,12,1);rect(c,'#8a5c34',2,3,1,11);rect(c,'#8a5c34',13,3,1,11);rect(c,'#653c22',7,4,2,9)},
- happy:c=>{disc(c,'#e0b04a',8,8,7,7);disc(c,'#ffd35c',8,8,6,6);rect(c,INK_HEX,5,5,2,2);rect(c,INK_HEX,9,5,2,2);rect(c,INK_HEX,4,9,1,1);rect(c,INK_HEX,11,9,1,1);rect(c,INK_HEX,5,10,6,1)},
- gear:c=>{for(const[x,y]of[[6,0],[6,12],[0,6],[12,6],[2,2],[10,2],[2,10],[10,10]])rect(c,'#b7babf',x,y,4,4);disc(c,'#d6d0c3',8,8,6,6);disc(c,'#77746d',8,8,3,3);disc(c,'#1b2a47',8,8,2,2)},
- undo:c=>{poly(c,'#f1ead6',[[0,6],[6,1],[6,11]]);rect(c,'#f1ead6',6,5,6,2);rect(c,'#f1ead6',11,5,2,8);rect(c,'#f1ead6',5,11,8,2)},
- cart:c=>{rect(c,'#f1ead6',1,2,9,6);rect(c,'#3d5f9e',1,5,9,1);rect(c,'#8a5c34',0,8,11,3);disc(c,'#2f2116',3,12,2,2);disc(c,'#2f2116',9,12,2,2);rect(c,'#a8703c',11,6,4,4);rect(c,'#a8703c',13,3,2,4);rect(c,'#4a331f',12,10,1,3);rect(c,'#4a331f',14,10,1,3)},
- lock:c=>{rect(c,'#b7babf',4,1,8,2);rect(c,'#b7babf',4,1,2,7);rect(c,'#b7babf',10,1,2,7);rect(c,'#e0b04a',2,7,12,8);rect(c,'#ffd35c',2,7,12,1);rect(c,INK_HEX,7,9,2,3);rect(c,INK_HEX,7.5,12,1,2)}};
-for(const k in ICONS)ICON[k]=sprite(18,18,c=>{c.translate(1,1);ICONS[k](c)},true).toDataURL();
-/* a building sprite cropped into a square tile, for the demand cards */
-function tile(k){const c=document.createElement('canvas'),g=c.getContext('2d');c.width=c.height=32;g.imageSmoothingEnabled=false;g.drawImage(SPR[k],0,12,32,36,2,0,28,31.5);return c}
-/* building cards along the bottom; the four map tools sit in a square block at the right */
-for(const k in DEF){if(DEF[k].hide)continue;const d=DEF[k],b=document.createElement('button'),c=document.createElement('canvas'),g=c.getContext('2d');
-  const label=k==='hall'?'Hall':d.short||d.name;b.dataset.k=k;b.dataset.label=label;b.title=d.name;b.onclick=()=>pick(k);
-  if(!d.cat){c.width=c.height=64;g.scale(2,2);art(g,k,0,0);const nm=document.createElement('span');nm.className='nm';nm.textContent=label;b.append(c,nm);$('actions').append(b);continue}
-  c.width=80;c.height=96;g.imageSmoothingEnabled=false;g.scale(2,2);
-  if(SPR[k]){g.drawImage(GRASS[0],4,16);g.drawImage(SPR[k],4,0)}else art(g,k,4,12)
-  const stat=document.createElement('span'),nm=document.createElement('span');stat.className='stat';nm.className='nm';nm.textContent=label;
-  stat.textContent=d.jobs?d.jobs+' jobs':d.range?'reach '+d.range:d.mil?'garrison':d.area?'':'';
-  b.className='card';b.append(stat,c,nm);$('tools').append(b)}
-
-for(const c of ['Housing','Food','Industry','Commerce','Services','Misc','Military']){const b=document.createElement('button');b.textContent=c;b.onclick=()=>showCat(c);$('cats').append(b)}
+/* interface icons: flat SVG drawn for this game. Round resource badges carry their own colours; the rest use currentColor */
+const G24=(b,o)=>'<svg viewBox="0 0 24 24" aria-hidden="true" '+(o||'fill="currentColor"')+'>'+b+'</svg>';
+const LINE='fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"';
+const R32=(bg,b)=>'<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="'+bg+'"/>'+b+'</svg>';
+const SVG={
+ gold:R32('#f2b51d','<circle cx="16" cy="16" r="12" fill="#f8c93c"/><path d="M9 21.5 7.8 11.5l4.7 3.6L16 8.5l3.5 6.6 4.7-3.6L23 21.5z" fill="#d68c0b"/>'),
+ food:R32('#7a4a2a','<path d="M15 9h2v17h-2z" fill="#f2b51d"/>'+[[12.2,12,-35],[19.8,12,35],[12.2,17,-35],[19.8,17,35],[16,8.5,0]].map(([x,y,a])=>'<ellipse cx="'+x+'" cy="'+y+'" rx="2.4" ry="4" transform="rotate('+a+' '+x+' '+y+')" fill="#f2b51d"/>').join('')),
+ wood:R32('#2e7d4a','<rect x="5" y="11.5" width="19" height="10" rx="2.5" fill="#8a5530"/><rect x="5" y="14" width="17" height="1.6" fill="#6b3f22"/><ellipse cx="24" cy="16.5" rx="3.8" ry="5" fill="#e2b97c"/><ellipse cx="24" cy="16.5" rx="1.6" ry="2.2" fill="#b98446"/>'),
+ stone:R32('#5c6170','<path d="M6 23.5 10 14l6-4.5 6 3.5 4.5 10.5z" fill="#c9ced8"/><path d="M16 9.5l6 3.5 4.5 10.5H18z" fill="#a3a9b7"/>'),
+ goods:R32('#6b3e8e','<path d="M16 6.5 25 11v10.5L16 26l-9-4.5V11z" fill="#f2b51d"/><path d="M16 15.5V26l9-4.5V11z" fill="#d18b0c"/><path d="M7 11l9 4.5 9-4.5M11.5 8.7l9 4.6" fill="none" stroke="#a86c08" stroke-width="1.2"/>'),
+ gear:G24([0,45,90,135].map(a=>'<rect x="10" y="1.5" width="4" height="21" rx="1.2" transform="rotate('+a+' 12 12)"/>').join('')+'<circle cx="12" cy="12" r="7.6"/><circle cx="12" cy="12" r="3.2" fill="#f4f2f6"/>'),
+ home:G24('<path d="M12 2.5 1.5 11.5h3V21h5.5v-6h4v6h5.5v-9.5h3z"/>'),
+ sprout:G24('<path d="M11 9h2v13h-2z"/><path d="M12 10C8 10 6 7 6 3c4 0 6 3 6 7zm0 0c4 0 6-3 6-7-4 0-6 3-6 7zm0 6c-3.5 0-5.5-2.5-5.5-6 3.5 0 5.5 2.5 5.5 6zm0 0c3.5 0 5.5-2.5 5.5-6-3.5 0-5.5 2.5-5.5 6z"/>'),
+ factory:G24('<path d="M2 21V10.5l5.5 3.5v-3.5l5.5 3.5v-3.5l5 3.2V3h4v18z"/>'),
+ store:G24('<path fill-rule="evenodd" d="M3.5 3h17l2 6a3 3 0 0 1-5.3 1.9 3 3 0 0 1-4.6 0 3 3 0 0 1-4.6 0A3 3 0 0 1 1.5 9zM4 13h16v8H4zm6 2.5v5.5h4v-5.5z"/>'),
+ plus:G24('<path d="M8.5 2h7v6.5H22v7h-6.5V22h-7v-6.5H2v-7h6.5z"/>'),
+ bricks:G24('<path d="M2 4h9v4.5H2zm11 0h9v4.5h-9zM2 10.5h4V15H2zm6 0h8V15H8zm10 0h4V15h-4zM2 17h9v4.5H2zm11 0h9v4.5h-9z"/>'),
+ shield:G24('<path d="M12 1.5 3.5 5v6c0 5.5 3.7 9.6 8.5 11.5 4.8-1.9 8.5-6 8.5-11.5V5z"/>'),
+ person:G24('<circle cx="12" cy="7.5" r="5"/><path d="M2.5 22c0-5.5 4.3-8.5 9.5-8.5s9.5 3 9.5 8.5z"/>','fill="#1fc48b"'),
+ bag:G24('<path fill-rule="evenodd" d="M7.5 8V6.5a4.5 4.5 0 0 1 9 0V8h3.5l1 14H3L4 8zm2.2 0h4.6V6.5a2.3 2.3 0 0 0-4.6 0z"/>','fill="#1fa6e0"'),
+ case:G24('<path fill-rule="evenodd" d="M9 3h6a2 2 0 0 1 2 2v2h4.5v14h-19V7H7V5a2 2 0 0 1 2-2zm.2 2.2V7h5.6V5.2zM10 12v3.5h4V12z"/>','fill="#e6941a"'),
+ heart:G24('<path d="M12 21.5 2.8 12.3A5.6 5.6 0 0 1 12 5.2a5.6 5.6 0 0 1 9.2 7.1z" fill="#e0404a"/><path d="M10.6 8.5h2.8v2.6H16v2.8h-2.6v2.6h-2.8v-2.6H8v-2.8h2.6z" fill="#fff"/>',' '),
+ search:G24('<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6.5 6.5"/>',LINE),
+ move:G24('<path d="M12 2.5v19M2.5 12h19M8.5 6 12 2.5 15.5 6M8.5 18l3.5 3.5 3.5-3.5M6 8.5 2.5 12 6 15.5M18 8.5l3.5 3.5-3.5 3.5"/>',LINE),
+ road:G24('<path d="M8.5 3 5 21M15.5 3 19 21M12 3v3M12 10.5v3M12 18v3"/>',LINE),
+ trash:G24('<path fill-rule="evenodd" d="M9 2h6l1 2h4.5v2.5h-17V4H8zM5 8.5h14L18 22H6zm4 2.5v8h2v-8zm4 0v8h2v-8z"/>'),
+ undo:G24('<path d="M9 14.5 4 9.5l5-5M4 9.5h10.5a6 6 0 0 1 0 12H11"/>',LINE),
+ swap:G24('<path d="M3.5 8h16M15.5 4l4 4-4 4M20.5 16h-16M8.5 12l-4 4 4 4"/>',LINE),
+ close:G24('<path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/>',LINE.replace('2.6','3')),
+ crane:G24('<path d="M5 2h3v20H5zM5 2h14.5v3H8zM8 5l4 4H8zM16 5h1.5v4H16z"/><path d="M12 22v-5l4.7-4.2L21.5 17v5z"/>'),
+ lock:G24('<path fill-rule="evenodd" d="M6.5 10V7.5a5.5 5.5 0 0 1 11 0V10H19v12H5V10zm2.4 0h6.2V7.5a3.1 3.1 0 0 0-6.2 0z"/>')};
+const ico=k=>SVG[k];
+/* building columns along the bottom bar; Inspect, Move, Road and Demolish sit with Undo and Trade above it */
+const ACT={look:['search','Inspect'],move:['move','Move'],road:['road','Road'],raze:['trash','Demolish']};
+for(const k in DEF){if(DEF[k].hide)continue;const d=DEF[k],b=document.createElement('button');b.dataset.k=k;b.title=d.name;b.onclick=()=>pick(k);
+  if(!d.cat){b.className='act';b.innerHTML=ico(ACT[k][0])+'<span>'+ACT[k][1]+'</span>';$('actions').append(b);continue}
+  const c=document.createElement('canvas'),g=c.getContext('2d');c.width=64;c.height=96;g.imageSmoothingEnabled=false;g.scale(2,2);
+  if(SPR[k])g.drawImage(SPR[k],0,0);else art(g,k,0,14);
+  const stat=k==='house'?['person','+6']:d.jobs?['case',d.jobs+' jobs']:d.range?['heart','reach '+d.range]:d.mil?['shield','garrison']:k==='mgate'?['shield','in a wall']:['',''];
+  b.className='card';b.innerHTML='<span class="nm">'+(k==='hall'?'Gov. Hall':d.short||d.name)+'</span><span class="stat">'+(stat[0]?ico(stat[0]).replace('fill="currentColor"','fill="#1fb0e8"'):'')+stat[1]+'</span>';
+  const pr=document.createElement('span');pr.className='price';pr.innerHTML=ico('gold')+'Free';b.append(c,pr);$('tools').append(b)}
+for(const[c,ic]of[['Housing','home'],['Food','sprout'],['Industry','factory'],['Commerce','store'],['Services','plus'],['Misc','bricks'],['Military','shield']]){
+  const b=document.createElement('button');b.dataset.cat=c;b.innerHTML=ico(ic)+'<span>'+c+'</span>';b.onclick=()=>showCat(c);$('cats').append(b)}
 showCat('Housing');
+$('menu').innerHTML=ico('gear');$('undo').innerHTML=ico('undo')+'<span>Undo</span>';$('market-btn').innerHTML=ico('swap')+'<span>Trade</span>';
+$('fold').innerHTML=ico('close');$('buildbtn').innerHTML=ico('crane')+'<span>BUILD</span>';
 $('market-btn').onclick=()=>{if(!G)return;survey();tradePanel();$('trade').hidden=false};
 $('zin').onclick=()=>zoom(1.2);$('zout').onclick=()=>zoom(1/1.2);
-$('fold').onclick=()=>fold(!document.querySelector('nav').classList.contains('folded'));
-for(const[id,ic]of[['menu','gear'],['undo','undo'],['market-btn','cart']]){const im=new Image();im.alt='';im.src=ICON[ic];$(id).append(im)}
-document.documentElement.style.setProperty('--lock','url('+ICON.lock+')');
+$('fold').onclick=()=>fold(true);
+/* BUILD opens the bar again, or goes back to the last building chosen */
+$('buildbtn').onclick=()=>{if(document.querySelector('nav').classList.contains('folded'))return fold(false);
+  if(!G||!G.founded)return pick('hall');if(DEF[tool].cat&&!DEF[tool].area)return say(DEF[tool].name+': tap the map where it should stand.');pick(lastBuild)};
 
 /* charter */
 function preview(){
@@ -1085,9 +1134,8 @@ function enter(){
   if(G.mil===undefined)G.mil=null;
   if(!G.towns)placeTowns();else townsReady();
   carts=[];lastLinks=null;lastReady=null;anchor=-1;areaDrag=null;save();
-  $('demand').open=cv.clientWidth>600;
   history=[];stroke=null;cart=null;flash=null;selected=-1;hover=-1;
-  $('charter').hidden=true;cam={x:W*S/2,y:H*S/2,z:cv.clientWidth<600?1.5:2};walkers=[];$('quest').open=cv.clientWidth>600||cv.clientHeight>560;$('garrison').open=cv.clientWidth>600&&cv.clientHeight>420;locks();ui();pick(G.founded?'road':'hall');
+  $('charter').hidden=true;cam={x:W*S/2,y:H*S/2,z:cv.clientWidth<600?1.5:2};walkers=[];$('quest').open=false;$('garrison').open=false;locks();ui();pick(G.founded?'road':'hall');
 }
 function openCharter(){
   const s=load();
