@@ -22,69 +22,114 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 </head>
 <body>
 <style>
+/* layout after ui-ref: resource pills top-left, category tabs down the left, demand cards top-right, building cards along the bottom */
 #app{display:flex;flex-direction:column;height:100%}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:8px 16px;border-bottom:2px solid var(--gold)}
-#title{font:24px var(--display);background:none;border:0;padding:0;color:var(--gold)}
-#rank{color:var(--dim);font-size:14px}
-#stats{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto;font-variant-numeric:tabular-nums}
-#stats span{color:var(--dim);font-size:14px}#stats b{color:var(--vellum);font-size:16px}
-#stats b.bad{color:#ff9b85}
 #stage{position:relative;flex:1;min-height:0}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
-#left{position:absolute;left:10px;top:10px;width:min(340px,calc(100% - 110px));display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
-#quest{pointer-events:auto;background:rgba(27,42,71,.94);border:1px solid var(--gold);border-radius:2px;padding:6px 12px;font-size:14px}
-#quest summary{font:17px var(--display);color:var(--gold);cursor:pointer}
-#quest ul{list-style:none;margin:4px 0;padding:0}#quest li::before{content:'○ ';color:var(--dim)}
-#quest li.ok{color:var(--dim);text-decoration:line-through}#quest li.ok::before{content:'✓ ';color:var(--gold)}
-nav button.locked{opacity:.4}
-#steward{background:rgba(27,42,71,.94);border:1px solid var(--line);border-radius:2px;padding:8px 12px;font-size:15px;pointer-events:none}
-#corner{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
-#corner button{min-width:40px;background:rgba(27,42,71,.94)}
-#info{position:absolute;left:10px;bottom:10px;max-width:min(320px,calc(100% - 20px));background:var(--night);border:1px solid var(--gold);border-radius:2px;padding:10px 12px;font-size:15px}
+#hud{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr);gap:8px;padding:8px}
+#hud>*>*,#top,#steward{pointer-events:auto}#steward{pointer-events:none}
+.plate{background:rgba(20,30,54,.94);border:1px solid var(--line);border-radius:2px;box-shadow:0 2px 0 rgba(0,0,0,.35)}
+#top{grid-column:1/4;grid-row:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;pointer-events:none}
+#top>*{pointer-events:auto}
+#citytag{display:flex;align-items:baseline;gap:10px;padding:3px 10px;flex-wrap:wrap}
+#title{font:22px var(--display);background:none;border:0;padding:0;color:var(--gold);box-shadow:none}
+#rank{color:var(--dim);font-size:13px}
+#stats{display:flex;flex-wrap:wrap;gap:5px;font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px 0 0;background:rgba(20,30,54,.94);border:1px solid var(--line);border-radius:2px;box-shadow:0 2px 0 rgba(0,0,0,.35);white-space:nowrap}
+.pill img{width:26px;height:26px;image-rendering:pixelated;background:#2b3e66;border-right:1px solid var(--line);padding:3px}
+.pill b{font-size:15px}.pill b.bad{color:#ff9b85}
+.pill small{font-size:11px;padding:0 4px;border-radius:2px;background:#0f1a31}.pill small.up{color:#8fc46a}.pill small.dn{color:#ff9b85}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.iconbtn{width:40px;height:40px;padding:0;display:grid;place-items:center;background:rgba(20,30,54,.94);font:20px var(--display)}
+.iconbtn img{width:24px;height:24px;image-rendering:pixelated}
+#steward{grid-column:2;grid-row:2;justify-self:center;align-self:start;max-width:520px;padding:7px 12px;font-size:15px;text-align:center}
+#left{grid-column:1;grid-row:2/4;display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:0;overflow:auto;scrollbar-width:none;max-width:300px;pointer-events:none}
+#cats{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+#cats button{min-width:104px;text-align:left;padding:5px 12px;font:16px var(--display);background:rgba(20,30,54,.94);border-left:4px solid var(--line);transition:min-width .12s}
+#cats button[aria-pressed=true]{min-width:128px;padding:8px 14px;background:var(--gold);border-color:#fff2c4;color:var(--night)}
+#quest,#garrison{background:rgba(20,30,54,.94);border:1px solid var(--gold);border-radius:2px;padding:6px 12px;font-size:14px}
+#quest summary,#garrison summary{font:16px var(--display);color:var(--gold);cursor:pointer}
+#quest ul,#garrison ul{list-style:none;margin:4px 0;padding:0}#quest li::before,#garrison li::before{content:'○ ';color:var(--dim)}
+#quest li.ok{color:var(--dim);text-decoration:line-through}#quest li.ok::before,#garrison li.ok::before{content:'✓ ';color:var(--gold)}
+#garrison li small{color:#ff9b85}#garrison.ready summary{color:#8fc46a}
+#right{grid-column:3;grid-row:2/4;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;gap:8px;min-height:0;pointer-events:none}
+#demand{width:212px;max-height:100%;overflow:auto;padding:4px 6px}
+#demand summary{font:16px var(--display);color:var(--gold);cursor:pointer;padding:2px 4px}
+#bars{display:flex;flex-direction:column;gap:5px;margin-top:4px}
+#bars button{display:grid;grid-template-columns:34px 1fr;gap:0 7px;align-items:center;width:100%;text-align:left;padding:3px;font-size:12px;line-height:1.2}
+#bars canvas{position:static;grid-row:1/4;width:34px;height:34px;background:#2b3e66;border:1px solid var(--line);image-rendering:pixelated;cursor:pointer}
+#bars b{font-size:14px}#bars i{display:block;height:7px;background:#0f1a31;border:1px solid #0b1325;overflow:hidden}
+#bars u{display:block;height:100%}#bars small{color:var(--dim);font-size:11px}
+#corner{display:flex;flex-direction:column;gap:6px}
+#info{position:absolute;left:8px;bottom:8px;max-width:min(320px,calc(100% - 70px));background:var(--night);border:1px solid var(--gold);border-radius:2px;padding:10px 12px;font-size:15px;pointer-events:auto}
 #info h2{font:20px var(--display);margin:0 0 4px}#info p{margin:2px 0}
-nav{border-top:2px solid var(--gold);padding-bottom:env(safe-area-inset-bottom)}
-#cats,#tools{display:flex;gap:6px;overflow-x:auto;padding:6px 10px}
-#cats button{flex:0 0 auto;padding:3px 12px;font-size:14px;border-radius:2px}
-#tools button{flex:0 0 auto;min-width:72px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px}
-nav button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--night);font-weight:700}
-nav canvas{position:static;width:40px;height:40px;cursor:pointer}
-nav button.locked{opacity:.4}
-#demand{position:absolute;right:10px;bottom:10px;width:216px;max-height:calc(100% - 20px);overflow:auto;background:rgba(27,42,71,.95);border:1px solid var(--gold);border-radius:2px;padding:6px 10px}
-#demand summary{font:17px var(--display);color:var(--gold);cursor:pointer}
-#bars button{display:block;width:100%;text-align:left;background:none;border:0;padding:3px 0;font-size:12px;line-height:1.25}
-#bars b{font-size:14px}#bars i{display:block;height:6px;margin:2px 0;background:#0f1a31;border-radius:3px;overflow:hidden}
-#bars u{display:block;height:100%}#bars small{color:var(--dim);font-size:12px}
-#trade{position:fixed;inset:0;background:rgba(12,20,38,.75);display:flex;overflow:auto;padding:16px}
-#tradebox{margin:auto;width:min(440px,100%);background:var(--night);border:2px solid var(--gold);border-radius:2px;padding:16px}
+nav{display:flex;align-items:stretch;border-top:2px solid var(--gold);background:#16223d;padding-bottom:env(safe-area-inset-bottom)}
+#tools{flex:1;display:flex;gap:8px;overflow-x:auto;padding:26px 10px 8px;min-width:0}
+.card{position:relative;flex:0 0 auto;width:96px;display:flex;flex-direction:column;align-items:center;padding:0;background:var(--night2);overflow:visible}
+.card .stat{font-size:11px;color:#8fc46a;height:16px;padding-top:2px}
+.card canvas{position:static;width:80px;height:96px;image-rendering:pixelated;cursor:pointer}
+.card .nm{align-self:stretch;margin-top:3px;padding:3px 2px;background:#0f1a31;font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card[aria-pressed=true]{transform:translateY(-8px);border-color:var(--gold);background:#2e4570;box-shadow:0 6px 0 rgba(0,0,0,.35)}
+.card[aria-pressed=true] .nm{background:var(--gold);color:var(--night);font-weight:700}
+.card[aria-pressed=true]::before{content:attr(title);position:absolute;bottom:calc(100% + 2px);left:50%;transform:translateX(-50%);white-space:nowrap;font:13px var(--display);color:var(--gold);background:var(--night);border:1px solid var(--gold);padding:1px 6px}
+.card.locked canvas{filter:grayscale(1) brightness(.6)}.card.locked .nm{color:var(--dim)}
+.card.locked::after{content:'';position:absolute;left:50%;top:44px;width:24px;height:24px;margin-left:-12px;background:var(--lock) center/contain no-repeat;image-rendering:pixelated}
+#actions{flex:0 0 auto;display:grid;grid-template-columns:repeat(2,52px);gap:6px;padding:10px 10px 8px 8px;border-left:2px solid var(--line);align-content:center}
+#actions button{height:52px;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;line-height:1}
+#actions canvas{position:static;width:28px;height:28px;cursor:pointer}
+#actions button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--night);font-weight:700}
+#actions button.locked{opacity:.4}
+nav.folded #tools{display:none}nav.folded{justify-content:flex-end}
+#trade,#ask{position:fixed;inset:0;background:rgba(12,20,38,.75);display:flex;overflow:auto;padding:16px}
+#tradebox,#askbox{margin:auto;width:min(440px,100%);background:var(--night);border:2px solid var(--gold);border-radius:2px;padding:16px}
 #tradebox h2,#tradebox h3{font-family:var(--display);color:var(--gold);margin:0}#tradebox h3{margin-top:12px}
 #tradebox p{margin:4px 0;color:var(--dim);font-size:14px}
 #tradebox .deal{display:block;width:100%;text-align:left;margin-top:6px}
 #tradebox .deal.no{opacity:.55}
-@media(max-width:600px){#stats{flex-wrap:nowrap;overflow-x:auto;width:100%;margin-left:0;white-space:nowrap}#demand{width:190px}#info:not([hidden])~#demand{display:none}}
+#tradebox h3 small{font:14px var(--body);margin-left:8px;padding:1px 6px;border:1px solid}#tradebox .on{color:#8fc46a}#tradebox .off{color:#ff9b85}
+#askbox h2{font-family:var(--display);color:var(--gold);margin:0 0 6px}#askbox .danger{background:#8c2b30;border-color:#e8745f}
+@media(max-width:600px){
+ #hud{gap:6px;padding:6px}
+ #steward{grid-column:1/4;font-size:14px;padding:5px 10px}#left,#right{grid-row:3}
+ #top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}#stats{grid-column:1/3;grid-row:2}
+ #citytag{flex-wrap:nowrap;align-items:center;padding:2px 8px;min-width:0}#title{font-size:18px;flex:0 0 auto}#rank{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+ #stats{gap:4px}.pill{height:24px;gap:3px;padding-right:5px}.pill img{width:22px;height:22px;padding:2px}.pill b{font-size:13px}.pill small{display:none}
+ #cats button{min-width:84px;padding:4px 8px;font-size:13px}#cats button[aria-pressed=true]{min-width:96px;padding:6px 10px}
+ #demand{width:132px}#bars button{grid-template-columns:26px 1fr;gap:0 5px}#bars canvas{width:26px;height:26px}#bars small{display:none}#bars b{font-size:12px}
+ .iconbtn{width:36px;height:36px}
+ #tools{gap:6px;padding:24px 6px 6px}.card{width:68px}.card canvas{width:40px;height:48px}.card .nm{font-size:11px}.card .stat{height:14px;font-size:10px}.card.locked::after{top:26px}
+ #actions{grid-template-columns:repeat(2,44px);gap:4px;padding:8px 6px 6px}#actions button{height:46px;font-size:10px}#actions canvas{width:24px;height:24px}
+ #info:not([hidden])~#right #demand{display:none}}
 </style>
 <div id="app">
-<header>
-  <button id="title" title="Rename your city">Your city</button>
-  <div id="rank"></div>
-  <div id="stats"></div>
-</header>
 <div id="stage">
   <canvas id="map" aria-label="City map"></canvas>
-  <div id="left"><div id="steward" role="status"></div><details id="quest" open hidden><summary></summary><ul></ul></details></div>
-  <div id="corner">
-    <button id="zin" aria-label="Zoom in">+</button>
-    <button id="zout" aria-label="Zoom out">−</button>
-    <button id="undo">Undo</button>
-    <button id="market-btn">Trade</button>
-    <button id="menu">Menu</button>
+  <div id="hud">
+    <header id="top">
+      <div id="citytag" class="plate"><button id="title" title="Rename your city">Your city</button><span id="rank"></span></div>
+      <div id="stats"></div>
+      <button id="menu" class="iconbtn" aria-label="Menu" title="Menu"></button>
+    </header>
+    <div id="steward" class="plate" role="status"></div>
+    <div id="info" hidden></div>
+    <div id="left"><div id="cats" role="group" aria-label="Building categories"></div><details id="quest" open hidden><summary></summary><ul></ul></details><details id="garrison" open hidden><summary></summary><ul></ul></details></div>
+    <div id="right">
+      <details id="demand" class="plate" open><summary></summary><div id="bars"></div></details>
+      <div id="corner">
+        <button id="zin" class="iconbtn" aria-label="Zoom in" title="Zoom in">+</button>
+        <button id="zout" class="iconbtn" aria-label="Zoom out" title="Zoom out">−</button>
+        <button id="undo" class="iconbtn" aria-label="Undo" title="Undo (Z)"></button>
+        <button id="market-btn" class="iconbtn" aria-label="Trade" title="Trade"></button>
+        <button id="fold" class="iconbtn" aria-label="Hide building cards" title="Hide building cards" aria-expanded="true">×</button>
+      </div>
+    </div>
   </div>
-  <div id="info" hidden></div>
-  <details id="demand" open><summary></summary><div id="bars"></div></details>
 </div>
-<nav aria-label="Build"><div id="cats"></div><div id="tools"></div></nav>
+<nav aria-label="Build"><div id="tools"></div><div id="actions"></div></nav>
 </div>
 
 <div id="trade" hidden><div id="tradebox" role="dialog" aria-label="Trade with neighbors"></div></div>
+<div id="ask" hidden><div id="askbox" role="alertdialog" aria-labelledby="askh"></div></div>
 
 <style>
 #charter{position:fixed;inset:0;background:rgba(12,20,38,.82);display:flex;overflow:auto;padding:16px}
@@ -156,8 +201,23 @@ const DEF={
  hall:{cat:'Housing',name:"Governor's Hall",cost:300,jobs:4,desc:'Your seat. Only one. Lifts the whole city.'},
  wall:{cat:'Misc',name:'Stone wall',cost:5,drag:1,desc:'A stout stone wall. Joins up with towers and gates.'},
  tower:{cat:'Misc',name:'Watchtower',cost:40,desc:'A lookout over the land. Joins up with walls.'},
- gate:{cat:'Misc',name:'Gate',cost:50,desc:'A gatehouse with a road under it. Place it on a road, in a wall or on open ground.'}
+ gate:{cat:'Misc',name:'Gate',cost:50,desc:'A gatehouse with a road under it. Place it on a road, in a wall or on open ground.'},
+ /* military: area tools first, then the seven buildings the garrison needs */
+ marea:{cat:'Military',name:'Military area',short:'Paint area',area:1,desc:'Drag a rectangle at least 7×7 tiles, walls included. Walls and four corner towers go up around it.'},
+ mgate:{cat:'Military',name:'Fort gate',area:1,desc:'Choose a highlighted wall tile for the gate. Choose again to move it.'},
+ barracks:{cat:'Military',mil:1,name:'Barracks',cost:120,road:1,desc:'Bunks for the garrison.'},
+ hq:{cat:'Military',mil:1,name:'Headquarters',short:'HQ',cost:180,road:1,desc:'The captain keeps the maps and the orders here.'},
+ stables:{cat:'Military',mil:1,name:'Stables',cost:90,road:1,desc:'Stalls and hay for the cavalry horses.'},
+ training:{cat:'Military',mil:1,name:'Training ground',short:'Training',cost:40,road:1,desc:'Archery targets and a straw foe to drill against.'},
+ mess:{cat:'Military',mil:1,name:'Mess hall',cost:80,road:1,desc:'A hot meal for every soldier.'},
+ armoury:{cat:'Military',mil:1,name:'Armoury',cost:110,road:1,desc:'Swords, spears and shields under lock and key.'},
+ milchapel:{cat:'Military',mil:1,name:'Military chapel',short:'Mil. chapel',cost:70,road:1,desc:"The soldiers' own chapel."},
+ mclear:{cat:'Military',name:'Remove area',area:1,desc:'Takes down the walls, towers, gate and military buildings.'},
+ mwall:{hide:1,name:'Garrison wall',desc:'Guards the military area. Roads cross it only at the gate. Remove the whole area from the Military tab.'},
+ mtower:{hide:1,name:'Garrison tower',desc:'A corner tower of the military area. Remove the whole area from the Military tab.'}
 };
+const MIL=Object.keys(DEF).filter(k=>DEF[k].mil),MFORT=['mwall','mtower','mgate'];
+let SC=[],TW={},carts=[],lastLinks=null,lastReady=null,anchor=-1,areaDrag=null,curCat='Housing';
 let G=null,tool='road',cam={x:0,y:0,z:1},hover=-1,selected=-1,st={},walkers=[],seed=Math.random()*1e9|0,history=[],stroke=null,cart=null,flash=null;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -175,7 +235,7 @@ const idx=(x,y)=>x<0||y<0||x>=W||y>=H?-1:y*W+x;
 const sides=i=>{const x=i%W,y=i/W|0;return[idx(x,y-1),idx(x+1,y),idx(x,y+1),idx(x-1,y)]};
 function near(i,r,test){const x=i%W,y=i/W|0;let n=0;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const j=idx(x+dx,y+dy);if(j>=0&&j!==i&&test(j))n++}return n}
 /* a gate has a road under it, so it counts as road */
-const roadish=j=>j>=0&&(G.b[j]==='road'||G.b[j]==='gate');
+const roadish=j=>j>=0&&(G.b[j]==='road'||G.b[j]==='gate'||G.b[j]==='mgate');
 const WALLISH=['wall','tower','gate'];
 /* true when the road runs north-south through the gate (its wall runs east-west) */
 function gateNS(i){const s=sides(i),w=q=>q>=0&&WALLISH.includes(G.b[q]),r=q=>q>=0&&G.b[q]==='road';
@@ -184,6 +244,85 @@ function gateNS(i){const s=sides(i),w=q=>q>=0&&WALLISH.includes(G.b[q]),r=q=>q>=
 function fortF(i,k){if(k==='gate')return gateNS(i)?1:0;let m=0;
   sides(i).forEach((j,d)=>{const b=j>=0&&G.b[j];if(b==='wall'||b==='tower'||(b==='gate'&&gateNS(j)===(d%2===1)))m|=1<<d});return m}
 const hasRoad=i=>sides(i).some(roadish);
+
+/* military area: a box of tiles whose edge is wall and whose inside holds the garrison */
+const inBox=(i,m,pad)=>{if(!m||i<0)return false;const x=i%W,y=i/W|0;return x>=m.x0+pad&&x<=m.x1-pad&&y>=m.y0+pad&&y<=m.y1-pad};
+const inside=i=>inBox(i,G.mil,1);
+const onEdge=(i,m)=>inBox(i,m,0)&&!inBox(i,m,1);
+const corner=(i,m)=>{const x=i%W,y=i/W|0;return(x===m.x0||x===m.x1)&&(y===m.y0||y===m.y1)};
+function boxOf(a,b){const ax=a%W,ay=a/W|0,bx=b%W,by=b/W|0;return{x0:Math.min(ax,bx),y0:Math.min(ay,by),x1:Math.max(ax,bx),y1:Math.max(ay,by)}}
+/* the tile just outside a non-corner wall tile */
+function outward(i,m){const x=i%W,y=i/W|0;return idx(x+(x===m.x1)-(x===m.x0),y+(y===m.y1)-(y===m.y0))}
+const article=n=>(/^[aeiou]/i.test(n)?'an ':'a ')+n;
+function areaCheck(m){
+  const w=m.x1-m.x0+1,h=m.y1-m.y0+1,bad=[],what=[];
+  const add=t=>{if(!what.includes(t))what.push(t)};
+  for(let y=m.y0;y<=m.y1;y++)for(let x=m.x0;x<=m.x1;x++){const i=y*W+x,b=G.b[i];
+    const t=SC[i]?SC[i].t.name+"'s land":G.t[i]===1?'water':G.t[i]===3?'rock':b==='hall'?"your Governor's Hall":b?article(DEF[b].name.toLowerCase()):'';
+    if(t){bad.push(i);add(t)}}
+  let no='';
+  if(G.mil)no='You already have a military area. Use Remove area before painting a new one.';
+  else if(w<7||h<7)no='Too small: '+w+'×'+h+' tiles. A military area must be at least 7×7, walls included.';
+  else if(what.length)no='The area overlaps '+(what.length>1?what.slice(0,-1).join(', ')+' and '+what[what.length-1]:what[0])+'. Choose clear meadow or forest.';
+  return{no,bad,w,h};
+}
+function gateWhy(i){const m=G.mil;
+  if(!m)return 'Paint a military area first.';
+  if(!onEdge(i,m))return 'The gate goes in the wall of the military area.';
+  if(corner(i,m))return 'Corners hold the towers. Choose a wall tile between them.';
+  const o=outward(i,m);
+  if(o<0)return 'That wall faces the edge of the map. No road could reach it.';
+  if(G.t[o]===3)return 'Rock blocks the way out. Choose another wall tile.';
+  if(SC[o])return 'That side faces '+SC[o].t.name+'. Choose another wall tile.';
+  return '';
+}
+/* every road tile joined to the Governor's Hall, with the step back towards it */
+function roadNet(){const par=new Map(),hall=G.b.indexOf('hall');if(hall<0)return par;const q=[hall];par.set(hall,-1);
+  for(let k=0;k<q.length;k++)for(const j of sides(q[k]))if(j>=0&&!par.has(j)&&roadish(j)){par.set(j,q[k]);q.push(j)}
+  return par}
+function garrison(){
+  const m=G.mil,net=st.net,items=[],g=m&&m.gate>=0?m.gate:-1,o=g>=0?outward(g,m):-1,inn=g>=0?2*g-o:-1;
+  const gateOK=g>=0&&net.has(g)&&net.has(inn);
+  items.push(['Military area painted',!!m]);
+  items.push([g>=0?'Gate in the wall':'Choose where the gate goes',g>=0]);
+  items.push(["Road from the Hall through the gate",gateOK,g<0||gateOK?'':!net.has(g)?'no road reaches the gate':'lay a road inside the gate']);
+  for(const k of MIL){const all=m?(st.list[k]||[]).filter(inside):[],ok=all.filter(i=>sides(i).some(j=>roadish(j)&&net.has(j)));
+    items.push([DEF[k].name,ok.length>0,!all.length?'not built':ok.length?'':!all.some(hasRoad)?'needs a road beside it':'its road must lead to the gate'])}
+  return{items,ready:items.every(x=>x[1]),done:items.filter(x=>x[1]).length};
+}
+
+/* neighbouring towns: scenery near the map edges, joined to the city by road */
+const SITES={Eastmere:{edges:'ENSW',kind:'fish'},Stonecross:{edges:'WSNE',kind:'mine'}};
+/* rows from the edge inwards: L lake or hillside, D dock or mine, H house, l lane, g yard, S road stub (the entrance) */
+const PLAN=['LLDLL','HHlHH','gHlHg','..S..'];
+function siteXY(s,u,v){const d=s.inset+v;return s.edge==='E'?[W-1-d,s.pos+u]:s.edge==='W'?[d,s.pos+u]:s.edge==='N'?[s.pos+u,d]:[s.pos+u,H-1-d]}
+const siteTile=(s,u,v)=>idx(...siteXY(s,u,v));
+function townTiles(s){const out=[];PLAN.forEach((row,v)=>[...row].forEach((ch,u)=>{if(ch!=='.')out.push([siteTile(s,u,v),ch,u,v])}));return out}
+/* chosen once per city, only on free land, so nothing the player built is touched */
+function placeTowns(){
+  G.towns=G.towns||{};const taken=new Set(),used=[];
+  const claim=s=>{used.push(s.edge);townTiles(s).forEach(([i])=>{taken.add(i);sides(i).forEach(j=>j>=0&&taken.add(j))})};
+  for(const n in G.towns)if(G.towns[n])claim(G.towns[n]);
+  for(const name in SITES){if(name in G.towns)continue;let best=null,bs=1e9;
+    [...SITES[name].edges].forEach((edge,ei)=>{if(used.includes(edge))return;const len=edge==='E'||edge==='W'?H:W;
+      for(let inset=0;inset<=3;inset++)for(let pos=1;pos<=len-6;pos++){const s={edge,pos,inset};let score=ei*40+inset*5+Math.abs(pos+2.5-len/2)*.4,ok=true;
+        for(const[i]of townTiles(s)){if(i<0||taken.has(i)||G.b[i]||G.t[i]===1||G.t[i]===3||inBox(i,G.mil,0)){ok=false;break}
+          if(G.t[i]===2)score+=2;score+=near(i,1,j=>!!G.b[j])*3}
+        const door=siteTile(s,2,4);if(door<0||G.t[door]===3||inBox(door,G.mil,0))ok=false;
+        if(ok&&score<bs){bs=score;best=s}}});
+    G.towns[name]=best;if(best)claim(best)}
+  townsReady();
+}
+function townsReady(){SC=new Array(W*H).fill(null);TW={};
+  for(const name in SITES){const s=G.towns&&G.towns[name];if(!s)continue;const t={name,kind:SITES[name].kind,site:s,tiles:[],stub:-1};
+    for(const[i,ch,u,v]of townTiles(s)){SC[i]={t,ch,u,v};t.tiles.push(i);if(ch==='S')t.stub=i}
+    TW[name]=t}}
+/* a town without room on the map falls back to Kingsport's rule */
+function townOpen(n){const t=TW[n];if(!t)return linked();return!!st.net&&sides(t.stub).some(j=>j>=0&&!SC[j]&&st.net.has(j))}
+function cartRun(n,back){const t=TW[n],par=st.net;if(!t||calm)return;
+  const j=sides(t.stub).find(j=>j>=0&&!SC[j]&&par.has(j)&&roadish(j));if(j===undefined)return;
+  const path=[t.stub];for(let k=j;k>=0&&roadish(k);k=par.get(k))path.push(k);
+  if(back)path.reverse();carts.push({n,path,p:0,face:0})}
 const works=i=>!DEF[G.b[i]].road||hasRoad(i);
 const dist=(a,b)=>Math.hypot(a%W-b%W,(a/W|0)-(b/W|0));
 
@@ -204,7 +343,7 @@ function survey(){
   const need=Math.max(0,pop-20);
   st={list,pop,workers,jobs,staff,food:Math.round(food),wood:Math.round(wood),stone:Math.round(stone),goods:Math.round(goods),need,
       fed:food>=need||G.stock.food>0,hall:on('hall').length>0,
-      trade:on('shop').length+on('market').length+on('tavern').length};
+      trade:on('shop').length+on('market').length+on('tavern').length,net:roadNet()};
   let sum=0,n=0;(list.house||[]).forEach(i=>{sum+=house(i).mood;n++});
   st.happy=n?Math.round(sum/n):0;
 }
@@ -263,9 +402,9 @@ function demands(){
 function demandPanel(){
   const d=demands(),box=$('bars'),top=d.reduce((a,b)=>b[2]>a[2]?b:a);
   $('demand').querySelector('summary').textContent='Demands'+(top[2]>=30?': '+top[0].toLowerCase():'');
-  if(!box.children.length)d.forEach(x=>{const b=document.createElement('button');b.innerHTML='<b></b><i><u></u></i><small></small>';b.onclick=()=>showCat(b.dataset.cat);box.append(b)});
+  if(!box.children.length)d.forEach(x=>{const b=document.createElement('button');b.innerHTML='<b></b><i><u></u></i><small></small>';b.prepend(tile({Housing:'house',Commerce:'market',Industry:'smithy',Services:'chapel'}[x[0]]));b.onclick=()=>showCat(b.dataset.cat);box.append(b)});
   d.forEach((x,k)=>{const b=box.children[k],u=b.querySelector('u');b.querySelector('b').textContent=x[0];b.querySelector('small').textContent=x[3];b.dataset.cat=x[1];
-    u.style.width=Math.max(4,x[2])+'%';u.style.background=x[2]<30?'#8fc46a':x[2]<65?'#e0b04a':'#e8745f';b.title=x[2]+' out of 100'});
+    u.style.width=Math.max(4,x[2])+'%';u.style.background=x[2]<30?'#8fc46a':x[2]<65?'#e0b04a':'#e8745f';b.title=x[0]+' demand '+x[2]+' out of 100. '+x[3]});
 }
 
 /* trade */
@@ -281,26 +420,36 @@ function linked(){
   return false;
 }
 const have=k=>k==='gold'?G.gold:G.stock[k];
+/* Kingsport lies off the map: a road to any map edge reaches it. Eastmere and Stonecross need a road to their own entrance. */
+const tradeOpen=n=>n==='Kingsport'?linked():townOpen(n);
+function tradeHint(n){
+  if(n==='Kingsport'||!TW[n])return "Run a road from your Governor's Hall to the edge of the map.";
+  return "Run a road from your Governor's Hall to the road leading out of "+n+'.';
+}
 function tradePanel(msg){
-  const box=$('tradebox'),open=linked();
+  survey();
+  const box=$('tradebox'),opens=TOWNS.map(t=>tradeOpen(t[0]));
   box.innerHTML='<h2>Trade with neighbors</h2><p></p><p role="status"></p>';
   const [info,out]=box.querySelectorAll('p');
   info.textContent='Gold '+G.gold+' · Food '+G.stock.food+' · Wood '+G.stock.wood+' · Stone '+G.stock.stone+' · Goods '+G.stock.goods;
-  out.textContent=msg||(open?'Your caravans are ready.':"To open trade, run a road from your Governor's Hall to the edge of the map.");
+  out.textContent=msg||(opens.some(Boolean)?'Your caravans are ready.':"To open trade, connect your Governor's Hall by road to Eastmere or Stonecross, or to the map edge for Kingsport.");
   out.style.color='#e0b04a';
-  for(const[name,about,deals] of TOWNS){
-    const h=document.createElement('h3'),p=document.createElement('p');h.textContent=name;p.textContent=about;box.append(h,p);
+  TOWNS.forEach(([name,about,deals],k)=>{const open=opens[k],t=TW[name];
+    if(t&&name==='Stonecross')about='Miners in the '+{E:'eastern',W:'western',N:'northern',S:'southern'}[t.site.edge]+' hills.';
+    const h=document.createElement('h3'),p=document.createElement('p'),tag=document.createElement('small');
+    h.textContent=name;tag.className=open?'on':'off';tag.textContent=open?'Connected':'Not connected';h.append(tag);
+    p.textContent=about+(open?'':' '+tradeHint(name));box.append(h,p);
     for(const[g,gn,r,rn] of deals){const b=document.createElement('button');b.className='deal'+(open&&have(g)>=gn?'':' no');
       b.textContent='Give '+gn+' '+g+', receive '+rn+' '+r;
       b.onclick=()=>{const y=box.parentNode.scrollTop;
-        if(!linked())return tradePanel('No road reaches the map edge yet.');
+        if(!tradeOpen(name))return tradePanel(name+' is not connected. '+tradeHint(name));
         if(have(g)<gn)return tradePanel('You need '+gn+' '+g+' for that.');
         if(r==='settlers'&&G.camp>=20)return tradePanel('House the settlers you have first.');
         if(g==='gold')G.gold-=gn;else G.stock[g]-=gn;
         if(r==='gold')G.gold+=rn;else if(r==='settlers')G.camp+=rn;else G.stock[r]=Math.min(500,G.stock[r]+rn);
         ui();save();tradePanel(name+' sends '+rn+' '+r+'.');box.parentNode.scrollTop=y};
       box.append(b)}
-  }
+  });
   const c=document.createElement('button');c.textContent='Return to the map';c.style.cssText='width:100%;margin-top:14px';c.onclick=()=>$('trade').hidden=true;box.append(c);
 }
 
@@ -330,17 +479,41 @@ function ui(){
   const next=p<60?60:p<200?200:p<500?500:0;
   $('title').textContent=G.name;
   $('rank').textContent=rank+(next?' · next rank at '+next+' people':'')+' · Year '+(1+(G.season/4|0))+', '+['spring','summer','autumn','winter'][G.season%4];
-  const s=(l,v,bad)=>'<span>'+l+' <b class="'+(bad?'bad':'')+'">'+v+'</b></span>';
-  $('stats').innerHTML=s('People',p)+s('Gold',G.gold)+s('Jobs',Math.min(st.workers,st.jobs)+'/'+st.jobs)+s('Food',have2('food',st.food-st.need),!st.fed)+s('Wood',have2('wood',st.wood))+s('Stone',have2('stone',st.stone))+s('Goods',have2('goods',st.goods))+s('Happiness',p||(st.list.house||[]).length?st.happy+'%':'–',st.happy<40&&p>0);
+  /* resource pills: icon tile, value, and the change each season */
+  const s=(ic,l,v,r,bad)=>'<span class="pill" title="'+l+(r?' ('+(r>0?'+':'')+r+' a season)':'')+'"><img alt="" src="'+ICON[ic]+'"><span class="vh">'+l+' </span><b class="'+(bad?'bad':'')+'">'+v+'</b>'+(r?'<small class="'+(r>0?'up':'dn')+'">'+(r>0?'+':'')+r+'</small>':'')+'</span>';
+  $('stats').innerHTML=s('people','People',p)+s('gold','Gold',G.gold)+s('jobs','Jobs',Math.min(st.workers,st.jobs)+'/'+st.jobs)+s('food','Food',G.stock.food,st.food-st.need,!st.fed)+s('wood','Wood',G.stock.wood,st.wood)+s('stone','Stone',G.stock.stone,st.stone)+s('goods','Goods',G.stock.goods,st.goods)+s('happy','Happiness',p||(st.list.house||[]).length?st.happy+'%':'–',0,st.happy<40&&p>0);
   quest();
   demandPanel();
+  links();garrisonPanel();locks();
   $('steward').textContent=flash&&Date.now()<flash.until?flash.m:advice();
   inspect();
+}
+/* tell the player when a trade road opens or breaks, and send the first cart */
+function links(){
+  const now={};for(const n in SITES)now[n]=townOpen(n);
+  if(lastLinks)for(const n in now)if(now[n]!==lastLinks[n]){
+    say(now[n]?n+' is connected by road. Trade is open.':'The road to '+n+' is broken. Trade with '+n+' is closed.');
+    if(now[n])cartRun(n);else carts=carts.filter(c=>c.n!==n)}
+  lastLinks=now;
+}
+function garrisonPanel(){
+  const el=$('garrison');el.hidden=curCat!=='Military';if(el.hidden)return;
+  const g=garrison();
+  if(lastReady===false&&g.ready)say('The garrison is Ready. All seven buildings stand and the gate road reaches the Hall.');
+  lastReady=g.ready;
+  el.classList.toggle('ready',g.ready);
+  el.querySelector('summary').textContent=g.ready?'Garrison: Ready':'Garrison: not ready ('+g.done+'/'+g.items.length+')';
+  const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+  el.querySelector('ul').innerHTML=g.items.map(([t,ok,why])=>'<li class="'+(ok?'ok':'')+'">'+esc(t)+(why&&!ok?' <small>'+esc(why)+'</small>':'')+'</li>').join('');
 }
 function inspect(){
   const el=$('info'),i=selected;
   if(i<0||tool!=='look'){el.hidden=true;return}
   const b=G.b[i];el.hidden=false;
+  if(SC[i]){const t=SC[i].t,on=townOpen(t.name);
+    el.innerHTML='<h2>'+t.name+'</h2><p>'+(SC[i].ch==='S'?'The road into '+t.name+'. ':'')+'A neighboring '+(t.kind==='fish'?'fishing':'mining')+' town. You cannot build here.</p><p><b>'+(on?'Connected: trade is open.':"Not connected. Run a road from your Governor's Hall to its entrance.")+'</b></p>';return}
+  if(b==='mgate'){el.innerHTML='<h2>Fort gate</h2><p>The only way into the military area. Choose Fort gate in the Military tab to move it.</p>'+(garrison().items[2][1]?'':'<p><b>Its road does not reach the Governor\'s Hall yet.</b></p>');return}
+  if(b&&DEF[b].mil&&works(i)&&!sides(i).some(j=>roadish(j)&&st.net.has(j))){el.innerHTML='<h2>'+DEF[b].name+'</h2><p>'+DEF[b].desc+'</p><p><b>Its road does not lead through the gate to the Hall.</b></p>';return}
   let h='<h2>'+(b?DEF[b].name:['Meadow','River','Forest','Rock'][G.t[i]])+'</h2>';
   if(b==='house'){const o=house(i),want=['well','market','chapel','tavern','shop','green'].filter(k=>!o[k]).map(k=>DEF[k].name.toLowerCase()).concat(o.miss);
     h+='<p>'+G.r[i]+' of '+o.cap+' residents · '+o.mood+'% happy</p>';
@@ -354,7 +527,7 @@ function inspect(){
   el.innerHTML=h;
 }
 function tick(){
-  if(!G||!$('charter').hidden||!$('trade').hidden||document.hidden)return;
+  if(!G||!$('charter').hidden||!$('trade').hidden||!$('ask').hidden||document.hidden)return;
   survey();
   (st.list.house||[]).forEach(i=>{const h=house(i);
     if(G.r[i]>h.cap||(!h.road&&G.r[i]>0))G.r[i]--;
@@ -370,10 +543,16 @@ function load(){try{const s=JSON.parse(localStorage.getItem(KEY));return s&&s.t&
 function why(i){
   const t=G.t[i],b=G.b[i];
   if(!G.founded&&tool!=='hall')return "Place your Governor's Hall first.";
+  if(SC[i])return SC[i].t.name+(tool==='raze'?' is not yours to demolish.':"'s land. You cannot build here.");
+  if(MFORT.includes(b)){
+    if(tool==='raze')return b==='mgate'?'Move the gate with Fort gate, or take down the whole area with Remove area.':'Garrison walls come down only with Remove area in the Military tab.';
+    return tool==='road'?'Roads cross the garrison wall only at the gate.':'The garrison wall stands here.'}
   if(tool==='raze')return b||t===2?'':'Nothing to demolish.';
   if(b&&!(tool==='gate'&&(b==='road'||b==='wall')))return 'Demolish what stands there first.';
   if(t===3)return 'Solid rock. Nothing can be built here.';
   if(t===1&&tool!=='road')return 'Only roads can cross water.';
+  if(DEF[tool].mil){if(!G.mil)return 'Paint a military area first.';if(!inside(i))return 'Military buildings go inside the military area.'}
+  else if(tool!=='road'&&inside(i))return 'Only military buildings and roads go inside the military area.';
   if(tool==='hall'&&G.b.includes('hall'))return "You already have a Governor's Hall.";
   if(tool==='dungeon'&&G.b.includes('dungeon'))return 'One dungeon is enough.';
   return '';
@@ -388,7 +567,7 @@ function warn(i){
   return '';
 }
 function build(i){
-  if(i<0||!G||!DEF[tool].desc||(tool!=='raze'&&G.b[i]===tool))return;
+  if(i<0||!G||!DEF[tool].desc||DEF[tool].area||(tool!=='raze'&&G.b[i]===tool))return;
   const no=why(i);if(no)return say(no);
   if(!stroke){stroke=[];history.push(stroke);if(history.length>60)history.shift()}
   stroke.push([i,G.t[i],G.b[i],G.r[i]]);
@@ -402,11 +581,49 @@ function undo(){
   const last=history.pop();stroke=null;
   if(!last)return say('Nothing to undo.');
   for(let k=last.length-1;k>=0;k--){const[i,t,b,r]=last[k];if(G.fresh&&G.b[i]==='house'&&b!=='house')G.camp+=G.r[i];G.t[i]=t;G.b[i]=b;G.r[i]=r}
+  if('mil' in last)G.mil=last.mil;anchor=-1;
   if(G.fresh&&!history.length&&!G.b.includes('hall')){G.founded=false;G.camp=0;cart=null;locks();pick('hall')}
   ui();save();
 }
+/* one undo step that also remembers the military area as it was */
+function begin(){stroke=null;const s=[];s.mil=G.mil?{...G.mil}:null;history.push(s);if(history.length>60)history.shift();return s}
+const keep=(s,i)=>s.push([i,G.t[i],G.b[i],G.r[i]]);
+function paintArea(a,b){
+  const m=boxOf(a,b),c=areaCheck(m);if(c.no)return say(c.no);
+  const s=begin();
+  for(let y=m.y0;y<=m.y1;y++)for(let x=m.x0;x<=m.x1;x++){const i=y*W+x;if(!onEdge(i,m))continue;
+    keep(s,i);if(G.t[i]===2)G.t[i]=0;G.b[i]=corner(i,m)?'mtower':'mwall'}
+  G.mil={...m,gate:-1};
+  pick('mgate');ui();save();say('Walls and towers are up. Now choose where the gate goes: tap a highlighted wall tile.');
+}
+function placeGate(i){
+  const no=gateWhy(i);if(no)return say(no);const m=G.mil;
+  if(m.gate===i)return say('The gate already stands here.');
+  const s=begin(),moved=m.gate>=0;
+  if(moved){keep(s,m.gate);G.b[m.gate]='mwall'}
+  keep(s,i);G.b[i]='mgate';m.gate=i;
+  ui();save();say((moved?'Gate moved. ':'Gate placed. ')+"Connect it by road to the Governor's Hall, and lay roads inside to each building.");
+}
+function removeArea(){
+  const m=G.mil;if(!m)return;const s=begin();
+  for(let y=m.y0;y<=m.y1;y++)for(let x=m.x0;x<=m.x1;x++){const i=y*W+x,b=G.b[i];if(b&&(MFORT.includes(b)||DEF[b].mil)){keep(s,i);G.b[i]=null;G.r[i]=0}}
+  G.mil=null;$('ask').hidden=true;pick('marea');ui();save();say('The military area is gone. Undo brings it back.');
+}
+function askRemove(){
+  const m=G.mil;if(!m)return say('There is no military area to remove.');
+  let n=0;for(let i=0;i<W*H;i++)if(inside(i)&&G.b[i]&&DEF[G.b[i]].mil)n++;
+  const box=$('askbox');
+  box.innerHTML='<h2 id="askh">Remove the military area?</h2><p>This takes down its walls, four towers'+(m.gate>=0?', the gate':'')+(n?' and '+n+' military building'+(n>1?'s':''):'')+'. Roads inside stay. Undo can bring it back.</p><div class="row"></div>';
+  const yes=document.createElement('button'),no=document.createElement('button');
+  yes.className='danger';yes.textContent='Remove the area';yes.onclick=removeArea;
+  no.textContent='Keep it';no.onclick=()=>$('ask').hidden=true;
+  box.querySelector('.row').append(yes,no);$('ask').hidden=false;no.focus();
+}
 function say(m){flash={m,until:Date.now()+3000};$('steward').textContent=m}
-function locks(){for(const b of $('tools').children)b.classList.toggle('locked',!G.founded&&!['hall','look','move'].includes(b.dataset.k))}
+const toolBtns=()=>[...$('tools').children,...$('actions').children];
+function locks(){for(const b of toolBtns()){const k=b.dataset.k,d=DEF[k];
+  const why=!G.founded?(['hall','look','move'].includes(k)?'':'Hall first'):G.mil?(k==='marea'?'Area built':''):d.mil||k==='mgate'||k==='mclear'?'Needs area':'';
+  b.classList.toggle('locked',!!why);const nm=b.querySelector('.nm');if(nm)nm.textContent=why||b.dataset.label}}
 
 /* first charter */
 const GOALS=[
@@ -418,7 +635,7 @@ const GOALS=[
  ['Grow to 30 people',()=>st.pop>=30]
 ];
 function quest(){
-  const q=$('quest');q.hidden=!G.done;if(!G.done)return;
+  const q=$('quest');q.hidden=!G.done||curCat==='Military';if(!G.done)return;
   const was=G.done.length;
   GOALS.forEach((g,k)=>{if(!G.done.includes(k)&&g[1]())G.done.push(k)});
   const all=G.done.length===GOALS.length;
@@ -527,16 +744,17 @@ const BUILD={
    for(let a=1;a<31;a+=6)rect(c,'#c08a50',a,45,2,3);rect(c,'#c08a50',1,46,30,1)}
 };
 const SPR={};for(const k in BUILD)SPR[k]=sprite(32,48,BUILD[k],true);
+const INK_HEX='#261a22';
 /* fortifications: wall pieces reach the tile edges so neighbours join seamlessly */
 const FORT=['wall','tower','gate'],ST={top:'#bdb7aa',lite:'#d6d0c3',face:'#a29d92',mort:'#7f7b74',shade:'#8d8a85',hole:'#2b2030'},forts={};
-function stones(c,x,y,w,h){rect(c,ST.face,x,y,w,h);
-  for(let r=y,b=0;r<y+h;r+=4,b++){if(r>y)rect(c,ST.mort,x,r,w,1);for(let a=b%2?4:0;a<32;a+=8)if(a>=x&&a<x+w)rect(c,ST.mort,a,r,1,Math.min(4,y+h-r))}
+function stones(c,x,y,w,h,P=ST){rect(c,P.face,x,y,w,h);
+  for(let r=y,b=0;r<y+h;r+=4,b++){if(r>y)rect(c,P.mort,x,r,w,1);for(let a=b%2?4:0;a<32;a+=8)if(a>=x&&a<x+w)rect(c,P.mort,a,r,1,Math.min(4,y+h-r))}
   rect(c,'rgba(0,0,0,.2)',x,y,w,2)}
-function hwall(c,x0,x1){rect(c,ST.top,x0,16,x1-x0,8);rect(c,ST.lite,x0,16,x1-x0,1);
-  for(let a=0;a<32;a+=8)if(a+1>=x0&&a+6<=x1){rect(c,ST.top,a+1,12,5,4);rect(c,ST.lite,a+1,12,5,1)}
-  stones(c,x0,24,x1-x0,12)}
-function vwall(c,y0,y1){rect(c,ST.top,11,y0,10,y1-y0);rect(c,ST.lite,11,y0,1,y1-y0);rect(c,ST.shade,20,y0,1,y1-y0);
-  for(let r=0;r<48;r+=8)if(r>=y0&&r+5<=y1){rect(c,ST.lite,12,r+2,3,3);rect(c,ST.lite,17,r+2,3,3)}}
+function hwall(c,x0,x1,P=ST){rect(c,P.top,x0,16,x1-x0,8);rect(c,P.lite,x0,16,x1-x0,1);
+  for(let a=0;a<32;a+=8)if(a+1>=x0&&a+6<=x1){rect(c,P.top,a+1,12,5,4);rect(c,P.lite,a+1,12,5,1)}
+  stones(c,x0,24,x1-x0,12,P)}
+function vwall(c,y0,y1,P=ST){rect(c,P.top,11,y0,10,y1-y0);rect(c,P.lite,11,y0,1,y1-y0);rect(c,P.shade,20,y0,1,y1-y0);
+  for(let r=0;r<48;r+=8)if(r>=y0&&r+5<=y1){rect(c,P.lite,12,r+2,3,3);rect(c,P.lite,17,r+2,3,3)}}
 function fort(k,f){return forts[k+f]||(forts[k+f]=sprite(32,48,c=>{
   if(k==='wall'){const h=f&10;if(h)hwall(c,f&8?0:11,f&2?32:21);
     if(f&5||!h){vwall(c,f&1?0:16,f&4?48:24);if(!(f&4)&&!h)stones(c,11,24,10,12)}}
@@ -559,18 +777,111 @@ function fort(k,f){return forts[k+f]||(forts[k+f]=sprite(32,48,c=>{
     rect(c,ST.hole,15,19,2,5);rect(c,'#8c2b30',13,26,6,7);rect(c,'#e0b04a',15,28,2,3)}
 },true))}
 SPR.wall=fort('wall',10);SPR.tower=fort('tower',0);SPR.gate=fort('gate',1);
-const INK_HEX='#261a22';
+/* garrison fortifications: cold blue-grey granite, arrow slits and red-and-gold banners, so they read apart from town walls */
+const MP={top:'#a7a6b8',lite:'#cfcedb',face:'#7f7d96',mort:'#56546c',shade:'#68667e',hole:'#2b2030',ban:'#8c2b30',gold:'#e0b04a'},mforts={};
+function mhwall(c,x0,x1){hwall(c,x0,x1,MP);rect(c,MP.shade,x0,33,x1-x0,3);for(let a=4;a<32;a+=8)if(a>=x0&&a<x1)rect(c,MP.hole,a,26,1,5)}
+function mvwall(c,y0,y1){vwall(c,y0,y1,MP);rect(c,MP.shade,15,y0,2,y1-y0)}
+const banner=(c,x,y,h)=>{rect(c,MP.ban,x,y,6,h);rect(c,MP.gold,x,y,6,1);rect(c,MP.gold,x+2,y+3,2,3);rect(c,MP.ban,x,y+h,2,2);rect(c,MP.ban,x+4,y+h,2,2)};
+const pennant=(c,x,y)=>{rect(c,'#5a3820',x,y,1,11);rect(c,MP.ban,x+1,y,7,2);rect(c,MP.ban,x+1,y+2,5,2);rect(c,MP.gold,x+1,y+1,2,1)};
+function mfort(k,f){return mforts[k+f]||(mforts[k+f]=sprite(32,48,c=>{
+  if(k==='mwall'){const h=f&10;if(h)mhwall(c,f&8?0:11,f&2?32:21);
+    if(f&5||!h){mvwall(c,f&1?0:16,f&4?48:24);if(!(f&4)&&!h)stones(c,11,24,10,12,MP)}}
+  else if(k==='mtower'){if(f&10)mhwall(c,f&8?0:10,f&2?32:22);if(f&1)mvwall(c,0,24);if(f&4)mvwall(c,24,48);
+    stones(c,5,18,22,24,MP);rect(c,'rgba(0,0,0,.18)',22,18,5,24);rect(c,MP.shade,4,41,24,4);
+    rect(c,MP.hole,9,23,1,5);rect(c,MP.hole,22,23,1,5);banner(c,13,21,10);
+    rect(c,MP.top,3,12,26,6);rect(c,MP.lite,3,12,26,1);rect(c,MP.mort,3,17,26,1);
+    for(let a=3;a<29;a+=6){rect(c,MP.top,a,8,4,4);rect(c,MP.lite,a,8,4,1)}pennant(c,15,0)}
+  else if(f){/* road runs north-south through an east-west wall */
+    mhwall(c,0,32);
+    for(const a of[0,22]){stones(c,a,12,10,26,MP);rect(c,MP.top,a,8,10,4);rect(c,MP.lite,a,8,10,1);rect(c,MP.top,a,4,3,4);rect(c,MP.top,a+7,4,3,4);banner(c,a+2,15,8)}
+    rect(c,MP.top,10,12,12,6);rect(c,MP.lite,10,12,12,1);stones(c,10,18,12,20,MP);
+    disc(c,MP.hole,16,25,5,4);rect(c,MP.hole,11,25,10,13);for(let a=12;a<21;a+=2)rect(c,'#4d4a50',a,22,1,6);rect(c,'#4d4a50',11,26,10,1);
+    c.clearRect(11,29,10,9)}
+  else{/* road runs east-west through a north-south wall */
+    mvwall(c,0,48);rect(c,MP.top,6,8,20,8);rect(c,MP.lite,6,8,20,1);for(let a=6;a<26;a+=6){rect(c,MP.top,a,4,4,4);rect(c,MP.lite,a,4,4,1)}
+    stones(c,6,16,20,27,MP);rect(c,MP.hole,6,31,2,12);rect(c,MP.hole,24,31,2,12);banner(c,13,19,9)}
+},true))}
+SPR.mwall=mfort('mwall',10);SPR.mtower=mfort('mtower',0);SPR.mgate=mfort('mgate',1);
+const IRON=['#57545e','#3a3840','#77746d'],shield=(c,x,y,col)=>{rect(c,col,x,y,6,5);rect(c,col,x+1,y+5,4,1);rect(c,col,x+2,y+6,2,1);rect(c,'#e0b04a',x+2,y+1,2,4)};
+function target(c,x,y){rect(c,'#7a4a28',x-4,y+3,1,9);rect(c,'#7a4a28',x+3,y+3,1,9);disc(c,'#e3bf86',x,y,6,6);disc(c,'#f3ead8',x,y,5,5);disc(c,'#c8323c',x,y,3,3);rect(c,'#e0b04a',x-1,y-1,2,2)}
+const MBUILD={
+ barracks:c=>{roof(c,0,16,32,13,...SLATE);wall(c,2,31,28,16,1);door(c,12,36);win(c,4,35);win(c,23,35);shield(c,13,20,MP.ban);pennant(c,26,5);rect(c,'#7a4a28',3,43,9,2);rect(c,'#7a4a28',21,43,9,2)},
+ hq:c=>{tower(c,3,23,26,24);tower(c,9,11,14,13);pennant(c,15,0);win(c,13,14,1);door(c,12,36);banner(c,4,27,9);banner(c,22,27,9)},
+ stables:c=>{roof(c,1,17,30,12,...BROWN);rect(c,'#5a3820',12,21,8,6);rect(c,'#e3bf86',13,23,6,4);rect(c,'#8a5c34',3,31,26,16);for(let a=5;a<29;a+=4)rect(c,'#653c22',a,31,1,16);
+   for(const x of[5,18]){rect(c,'#5a3820',x,34,9,13);rect(c,'#7a4a28',x+1,42,7,5);rect(c,'#c08a50',x+1,41,7,1)}
+   rect(c,'#a8703c',7,35,5,5);rect(c,'#7a4a28',8,39,4,2);rect(c,'#f3ead8',9,35,1,3);rect(c,'#3a2a20',11,34,1,5);rect(c,INK_HEX,10,36,1,1);
+   rect(c,'#e3bf86',24,42,7,5);rect(c,'#c9a86a',24,44,7,1)},
+ training:c=>{rect(c,'#b08a58',1,18,30,28);speck(c,rng(21),['#a07a48','#c49c68'],28,1,18,29,27,2,1);
+   for(let a=1;a<31;a+=7)rect(c,'#8a5c34',a,17,2,4);rect(c,'#c08a50',1,18,30,1);
+   target(c,8,25);target(c,24,25);rect(c,'#5a3820',6,24,5,1);rect(c,'#f3ead8',11,24,1,1);
+   rect(c,'#7a4a28',15,35,2,11);rect(c,'#7a4a28',10,38,12,2);rect(c,'#c9a86a',13,37,6,6);disc(c,'#e3bf86',16,33,3,3);rect(c,INK_HEX,15,33,1,1);rect(c,INK_HEX,17,33,1,1)},
+ mess:c=>{chimney(c,4,9);rect(c,'#e9e6df',5,3,3,3);rect(c,'#d0ccc4',7,0,2,2);roof(c,1,18,30,13,...GREEN);wall(c,3,33,26,14);door(c,11,36);win(c,22,37,1);
+   rect(c,'#5a3820',20,31,9,1);rect(c,'#e3bf86',21,32,7,4);disc(c,'#8a5c34',24,34,3,2);
+   disc(c,'#3a3840',5,44,3,3);rect(c,'#ff8c32',3,46,5,1)},
+ armoury:c=>{roof(c,1,17,30,13,...IRON);wall(c,3,33,26,14,1);rect(c,'#3a3840',12,36,8,11);for(let y=38;y<46;y+=3)for(let x=13;x<20;x+=3)rect(c,'#b7babf',x,y,1,1);
+   for(let k=0;k<8;k++){rect(c,'#d6d0c3',12+k,19+k,1,1);rect(c,'#d6d0c3',19-k,19+k,1,1)}rect(c,'#e0b04a',11,25,3,1);rect(c,'#e0b04a',18,25,3,1);
+   shield(c,4,36,'#3d5f9e');shield(c,22,36,MP.ban)},
+ milchapel:c=>{rect(c,'#c9c2b2',11,9,10,14);roof(c,8,5,16,7,...BLUE);rect(c,'#d6d0c3',15,12,2,7);rect(c,'#e0b04a',13,17,6,1);rect(c,'#5a3820',15,18,2,3);
+   roof(c,1,21,30,12,...BLUE);wall(c,3,35,26,12,1);disc(c,'#2b2030',16,41,4,5);rect(c,'#2b2030',12,41,8,6);banner(c,4,37,6);banner(c,22,37,6);pennant(c,20,0)}
+};
+for(const k in MBUILD)SPR[k]=sprite(32,48,MBUILD[k],true);
+/* the neighbouring towns */
+const fishnet=(c,x,y)=>{rect(c,'#5a3820',x,y-1,9,1);for(let a=0;a<9;a+=2)rect(c,'#d8cba3',x+a,y,1,8);for(let b=1;b<8;b+=2)rect(c,'#d8cba3',x,y+b,9,1)};
+const TBUILD={
+ fish0:c=>{cottage(c,BLUE,{doorX:8});fishnet(c,20,35)},
+ fish1:c=>{cottage(c,GREEN);rect(c,'#5a3820',20,31,9,1);rect(c,'#8a5c34',21,32,7,4);rect(c,'#6fc3e8',22,33,4,2);rect(c,'#6fc3e8',26,32,1,4)},
+ mine0:c=>{cottage(c,SLATE,{stone:1})},
+ mine1:c=>{cottage(c,BROWN,{stone:1,doorX:8});rect(c,'#5a3820',24,28,1,6);rect(c,'#ffd35c',23,34,3,3)},
+ rack:c=>{rect(c,'#7a4a28',5,26,2,18);rect(c,'#7a4a28',25,26,2,18);rect(c,'#5a3820',4,26,24,2);
+   for(let a=8;a<24;a+=4){rect(c,'#9fb7c4',a,28,2,7);rect(c,'#6d8794',a,35,2,1)}barrel(c,13,39)},
+ ore:c=>{for(const y of[38,44])rect(c,'#5a5652',2,y,28,1);for(let a=3;a<30;a+=5)rect(c,'#7a4a28',a,37,2,9);
+   rect(c,'#4d4a50',9,32,14,8);rect(c,'#77746d',9,32,14,2);for(const[a,b,k]of[[10,29,'#8a7f6a'],[14,28,'#a39880'],[18,30,'#c98f1d']])disc(c,k,a+2,b+2,3,2);
+   disc(c,'#2f2116',12,42,2,2);disc(c,'#2f2116',20,42,2,2);disc(c,'#8a7f6a',27,26,4,3);disc(c,'#c98f1d',27,25,2,1)},
+ mine:c=>{disc(c,'#7a6f58',16,36,16,12);disc(c,'#9a8e74',13,31,11,8);disc(c,'#b4a98d',11,28,5,3);
+   rect(c,'#2b2030',10,29,12,16);disc(c,'#2b2030',16,29,6,3);rect(c,'#7a4a28',8,27,2,18);rect(c,'#7a4a28',22,27,2,18);rect(c,'#7a4a28',7,25,18,3);
+   rect(c,'#5a3820',25,27,1,6);rect(c,'#ffd35c',24,33,3,3);for(let y=40;y<47;y+=3)rect(c,'#7a4a28',11,y,10,1);rect(c,'#5a5652',12,39,1,8);rect(c,'#5a5652',19,39,1,8)}
+};
+for(const k in TBUILD)SPR[k]=sprite(32,48,TBUILD[k],true);
+const HILL=sprite(32,32,c=>{const R=rng(33);rect(c,'#8f8467',0,0,32,32);speck(c,R,['#7d7358','#a39880','#6f664e'],40,0,0,30,30,3,2)});
+const DOCK=[0,1].map(v=>sprite(32,32,c=>{const r=(col,a,b,w,h)=>v?rect(c,col,b,a,h,w):rect(c,col,a,b,w,h);
+  r('#9c6b3c',0,10,32,12);for(let a=2;a<32;a+=4)r('#6e4626',a,10,1,12);r('#5a3820',0,9,32,2);r('#5a3820',0,21,32,2);r('#c08a50',0,9,32,1);
+  for(const a of[3,26]){r('#4a331f',a,7,3,3);r('#4a331f',a,22,3,3)}}));
+const BOAT=sprite(32,32,c=>{disc(c,'#6b4528',16,17,12,5);disc(c,'#c08a50',16,16,10,3);rect(c,'#8a5c34',9,15,1,3);rect(c,'#8a5c34',22,15,1,3);rect(c,'#7a4a28',4,19,24,1)},true);
+/* trade carts: [facing right, facing left] for each town */
+const CARTS={};for(const[n,col,load]of[['Eastmere','#3d5f9e','#9fb7c4'],['Stonecross','#77746d','#c98f1d']])CARTS[n]=[0,1].map(f=>sprite(28,19,c=>{
+  if(f){c.translate(28,0);c.scale(-1,1)}
+  rect(c,'#f1ead6',3,2,12,7);rect(c,'#f1ead6',4,1,10,1);rect(c,col,3,6,12,2);rect(c,load,6,3,3,2);
+  rect(c,'#8a5c34',2,9,15,4);rect(c,'#653c22',2,12,15,1);disc(c,'#2f2116',5,15,3,3);disc(c,'#2f2116',14,15,3,3);rect(c,'#c08a50',5,15,1,1);rect(c,'#c08a50',14,15,1,1);
+  rect(c,'#5a3820',16,11,3,1);rect(c,'#a8703c',18,7,7,5);rect(c,'#a8703c',23,3,3,6);rect(c,'#a8703c',24,2,3,3);rect(c,'#4a331f',22,3,1,5);
+  for(const a of[18,20,22,24])rect(c,'#4a331f',a,12,1,4)},true));
 const FOLK=['#3d5f9e','#b9433d','#3f8f72','#c98f1d','#7d4a78'].map((col,v)=>sprite(10,15,c=>{rect(c,v%2?'#5a3820':'#e8c15a',2,1,6,3);rect(c,'#f0c49a',3,3,4,4);rect(c,INK_HEX,3,4,1,1);rect(c,INK_HEX,6,4,1,1);rect(c,col,2,7,6,5);rect(c,'#f0c49a',1,8,1,3);rect(c,'#f0c49a',8,8,1,3);rect(c,'#4a3626',3,12,1,2);rect(c,'#4a3626',6,12,1,2)},true));
 /* x,y is the tile's top-left; building sprites stand 16px taller than the tile */
 function art(c,k,x,y,o){
   o=o||{};
   if(k==='road'){c.drawImage(o.water?BRIDGE[o.upright?1:0]:roadTile(o.mask===undefined?10:o.mask),x,y)}
   else if(FORT.includes(k))c.drawImage(fort(k,o.f===undefined?(k==='gate'?1:10):o.f),x,y-16);
+  else if(MFORT.includes(k))c.drawImage(mfort(k,o.f===undefined?(k==='mgate'?1:k==='mtower'?0:10):o.f),x,y-16);
+  else if(k==='marea'||k==='mclear'){rect(c,MP.mort,x+3,y+7,26,21);rect(c,MP.face,x+4,y+8,24,19);rect(c,'#569533',x+8,y+12,16,11);rect(c,'#b08a58',x+10,y+14,12,7);
+    for(const[a,b]of[[1,4],[23,4],[1,22],[23,22]]){rect(c,MP.mort,x+a,y+b,8,8);rect(c,MP.lite,x+a+1,y+b+1,6,6)}rect(c,MP.ban,x+14,y+3,4,6);
+    if(k==='mclear'){c.strokeStyle='#e8745f';c.lineWidth=4;c.beginPath();c.moveTo(x+6,y+6);c.lineTo(x+26,y+26);c.moveTo(x+26,y+6);c.lineTo(x+6,y+26);c.stroke()}}
   else if(SPR[k]){const v=k==='house'&&o.big?'house2':k==='farm'&&o.alt?'farm2':k;c.drawImage(SPR[v],x,y-16)}
   else if(k==='raze'){c.strokeStyle='#e8745f';c.lineWidth=5;c.beginPath();c.moveTo(x+7,y+7);c.lineTo(x+25,y+25);c.moveTo(x+25,y+7);c.lineTo(x+7,y+25);c.stroke()}
   else if(k==='look'){c.strokeStyle='#f1ead6';c.lineWidth=3;c.beginPath();c.arc(x+13,y+13,8,0,7);c.moveTo(x+19,y+19);c.lineTo(x+27,y+27);c.stroke()}
   else if(k==='move'){const q=[[16,2],[30,16],[16,30],[2,16]];poly(c,'#f1ead6',q.map(p=>[x+p[0],y+p[1]]));dot(c,'#25385c',x+16,y+16,5)}
 }
+/* sprite variant for garrison pieces: gate orientation from its wall, else N E S W bits of joining walls */
+function mfortF(i,k){const m=G.mil;if(k==='mgate')return m&&((i/W|0)===m.y0||(i/W|0)===m.y1)?1:0;
+  let f=0;sides(i).forEach((j,d)=>{if(j>=0&&MFORT.includes(G.b[j]))f|=1<<d});return f}
+const wet=j=>G.t[j]===1||!!(SC[j]&&SC[j].t.kind==='fish'&&(SC[j].ch==='L'||SC[j].ch==='D'));
+function tag(c,t,x,y,col,dotc){c.font='10px "Pixelify Sans",monospace';c.textAlign='center';c.textBaseline='middle';
+  const w=Math.ceil(c.measureText(t).width)+(dotc?18:10);x=Math.round(x);y=Math.round(y);
+  rect(c,'#261a22',x-w/2-1,y-8,w+2,17);rect(c,'#1b2a47',x-w/2,y-7,w,15);rect(c,'#e0b04a',x-w/2,y+6,w,1);
+  if(dotc){dot(c,dotc,x-w/2+7,y,3);x+=4}c.fillStyle=col;c.fillText(t,x,y)}
+function drawTown(sc,x,y){const k=sc.t.kind;
+  if(sc.ch==='H')cx.drawImage(SPR[k+((sc.u+sc.v)%2)],x,y-16);
+  else if(sc.ch==='g')cx.drawImage(SPR[k==='fish'?'rack':'ore'],x,y-16);
+  else if(sc.ch==='D'&&k==='mine')cx.drawImage(SPR.mine,x,y-16);
+  else if(sc.ch==='L'&&k==='mine'&&sc.u!==1)cx.drawImage(ROCKS[sc.u%2],x,y)}
 function badge(c,x,y){const o=(col,r)=>poly(c,col,[[x-r/2,y-r],[x+r/2,y-r],[x+r,y-r/2],[x+r,y+r/2],[x+r/2,y+r],[x-r/2,y+r],[x-r,y+r/2],[x-r,y-r/2]]);
   o('#1f1a24',8);o('#e8e2d0',7);o('#2a3450',5);rect(c,'#ff7a5c',x-1,y-4,2,5);rect(c,'#ff7a5c',x-1,y+2,2,2)}
 const cv=$('map'),cx=cv.getContext('2d');
@@ -585,30 +896,60 @@ function draw(){
   for(let y=Math.max(0,(cam.y-vh)/S|0);y<Math.min(H,(cam.y+vh)/S+2);y++)for(let x=Math.max(0,(cam.x-vw)/S|0);x<Math.min(W,(cam.x+vw)/S+1);x++)vis.push(y*W+x);
   const isRoad=roadish;
   for(const i of vis){const tx=i%W,ty=i/W|0,x=tx*S,y=ty*S,n=(tx*73+ty*151+tx*ty*13)%101;
-    if(G.t[i]===1){cx.drawImage(WATER,x,y);
-      sides(i).forEach((j,k)=>{if(j<0||G.t[j]===1)return;const bar=(col,a,b)=>k===0?rect(cx,col,x,y+a,S,b):k===2?rect(cx,col,x,y+S-a-b,S,b):k===3?rect(cx,col,x+a,y,b,S):rect(cx,col,x+S-a-b,y,b,S);
+    const sc=SC[i],lake=sc&&sc.t.kind==='fish'&&(sc.ch==='L'||sc.ch==='D');
+    if(G.t[i]===1||lake){cx.drawImage(WATER,x,y);
+      sides(i).forEach((j,k)=>{if(j<0||wet(j))return;const bar=(col,a,b)=>k===0?rect(cx,col,x,y+a,S,b):k===2?rect(cx,col,x,y+S-a-b,S,b):k===3?rect(cx,col,x+a,y,b,S):rect(cx,col,x+S-a-b,y,b,S);
         bar('#6b4a30',0,3);bar('#c9a86a',3,2);bar('#a8e4f7',5,1)});
-      const p=(now/1400+n*.17)%3;if(p<1)rect(cx,'#d8f6ff',x+4+n%20,y+6+n%19,p<.5?3:6,1)}
+      const p=(now/1400+n*.17)%3;if(p<1)rect(cx,'#d8f6ff',x+4+n%20,y+6+n%19,p<.5?3:6,1);
+      if(lake&&sc.ch==='D')cx.drawImage(DOCK[sc.t.site.edge==='E'||sc.t.site.edge==='W'?0:1],x,y);else if(lake&&sc.u===1)cx.drawImage(BOAT,x,y)}
+    else if(sc&&(sc.ch==='L'||sc.ch==='D'))cx.drawImage(HILL,x,y);
     else cx.drawImage(GRASS[n<8?4:n<13?5:n%4],x,y);
-    if(G.b[i]==='road'){const s=sides(i);
+    if(G.mil&&inside(i))rect(cx,'rgba(170,125,60,.24)',x,y,S,S);
+    if(sc&&(sc.ch==='l'||sc.ch==='S')){let m=0;sides(i).forEach((j,k)=>{if(j>=0&&(SC[j]?'lSD'.includes(SC[j].ch):sc.ch==='S'&&roadish(j)))m|=1<<k});art(cx,'road',x,y,{mask:m})}
+    else if(G.b[i]==='road'){const s=sides(i);
       if(G.t[i]===1)art(cx,'road',x,y,{water:1,upright:isRoad(s[0])||isRoad(s[2])});
-      else{let m=0;s.forEach((j,k)=>{if(j>=0&&G.b[j])m|=1<<k});[[1,-1],[1,1],[-1,1],[-1,-1]].forEach((p,k)=>{if(isRoad(idx(tx+p[0],ty+p[1])))m|=16<<k});art(cx,'road',x,y,{mask:m})}}
-    else if(G.b[i]==='gate')art(cx,'road',x,y,{mask:gateNS(i)?5:10})}
-  if(DEF[tool].road&&G.founded)for(const i of vis)if(!G.b[i]&&G.t[i]!==1&&G.t[i]!==3&&hasRoad(i))rect(cx,'rgba(255,255,255,.22)',i%W*S+3,(i/W|0)*S+3,26,26);
+      else{let m=0;s.forEach((j,k)=>{if(j>=0&&(G.b[j]&&G.b[j]!=='mwall'&&G.b[j]!=='mtower'||SC[j]&&SC[j].ch==='S'))m|=1<<k});[[1,-1],[1,1],[-1,1],[-1,-1]].forEach((p,k)=>{if(isRoad(idx(tx+p[0],ty+p[1])))m|=16<<k});art(cx,'road',x,y,{mask:m})}}
+    else if(G.b[i]==='gate')art(cx,'road',x,y,{mask:gateNS(i)?5:10});
+    else if(G.b[i]==='mgate')art(cx,'road',x,y,{mask:mfortF(i,'mgate')?5:10})}
+  /* the lake and the hills carry on past the map edge, fading out */
+  for(const n in TW){const t=TW[n],s=t.site;if(s.inset)continue;
+    for(let out=1;out<=3;out++)for(let u=-1-out;u<=5+out;u++){const[tx,ty]=siteXY(s,u,-out);cx.globalAlpha=.75-out*.2;
+      cx.drawImage(t.kind==='fish'?WATER:HILL,tx*S,ty*S);if(t.kind==='mine'&&(u*7+out*3)%4===0)cx.drawImage(ROCKS[(u+out)&1],tx*S,ty*S)}
+    cx.globalAlpha=1}
+  if(DEF[tool].road&&G.founded)for(const i of vis)if(!G.b[i]&&G.t[i]!==1&&G.t[i]!==3&&!SC[i]&&!!DEF[tool].mil===inside(i)&&hasRoad(i))rect(cx,'rgba(255,255,255,.22)',i%W*S+3,(i/W|0)*S+3,26,26);
   const tents=new Set();
-  if(G.camp>0&&!cart){const hall=G.b.indexOf('hall');if(hall>=0)vis.filter(i=>!G.b[i]&&!G.t[i]&&dist(i,hall)<3.5).sort((a,b)=>dist(a,hall)-dist(b,hall)).slice(0,Math.min(6,Math.ceil(G.camp/2))).forEach(i=>tents.add(i))}
+  if(G.camp>0&&!cart){const hall=G.b.indexOf('hall');if(hall>=0)vis.filter(i=>!G.b[i]&&!G.t[i]&&!SC[i]&&!inBox(i,G.mil,0)&&dist(i,hall)<3.5).sort((a,b)=>dist(a,hall)-dist(b,hall)).slice(0,Math.min(6,Math.ceil(G.camp/2))).forEach(i=>tents.add(i))}
   /* row by row so taller things overlap what is behind them */
   const rows={};for(const p of walkers){const a=p.a,b=p.b,px=(a%W+(b%W-a%W)*p.p)*S+11,py=((a/W|0)+((b/W|0)-(a/W|0))*p.p)*S+8;(rows[(py+10)/S|0]=rows[(py+10)/S|0]||[]).push([p.look,px,py])}
-  let row=-1;const people=r=>{for(const[v,px,py]of rows[r]||[])cx.drawImage(FOLK[v],Math.round(px),Math.round(py))};
+  for(const c of carts){const k=Math.min(c.path.length-2,c.p|0),f=c.p-k,a=c.path[k],b=c.path[k+1];if(b===undefined)continue;
+    const dx=b%W-a%W;if(dx)c.face=dx>0?0:1;const px=(a%W+dx*f)*S+2,py=((a/W|0)+((b/W|0)-(a/W|0))*f)*S+8;
+    (rows[(py+12)/S|0]=rows[(py+12)/S|0]||[]).push([CARTS[c.n][c.face],px,py])}
+  let row=-1;const people=r=>{for(const[v,px,py]of rows[r]||[])cx.drawImage(typeof v==='number'?FOLK[v]:v,Math.round(px),Math.round(py))};
   for(const i of vis){const tx=i%W,ty=i/W|0,x=tx*S,y=ty*S,b=G.b[i],n=(tx*73+ty*151)%101;
     if(ty!==row){if(row>=0)people(row);row=ty}
-    if(b&&b!=='road'){art(cx,b,x,y,{big:G.r[i]>6,alt:(tx+ty*3)%4===0,f:FORT.includes(b)?fortF(i,b):undefined});
+    if(b&&b!=='road'){art(cx,b,x,y,{big:G.r[i]>6,alt:(tx+ty*3)%4===0,f:FORT.includes(b)?fortF(i,b):MFORT.includes(b)?mfortF(i,b):undefined});
       if(b==='house'&&G.r[i]&&!calm)for(let k=0;k<3;k++){const p=(now/2600+k/3+i*.137)%1,big=G.r[i]>6;rect(cx,'rgba(240,240,240,'+(.6*(1-p)).toFixed(2)+')',Math.round(x+24+p*7),Math.round(y-(big?13:5)-p*16),2+(p*4|0),2+(p*4|0))}
       if(!works(i))badge(cx,x+25,y-6)}
+    else if(SC[i])drawTown(SC[i],x,y);
     else if(!b&&G.t[i]===2)cx.drawImage(TREES[n%4],x-2+(n%5)-2,y-13+(n%3));
     else if(!b&&G.t[i]===3)cx.drawImage(ROCKS[n%2],x,y);
     else if(tents.has(i)){poly(cx,'#261a22',[[x+2,y+29],[x+16,y+5],[x+30,y+29]]);poly(cx,'#e9dfc4',[[x+4,y+28],[x+16,y+7],[x+28,y+28]]);poly(cx,'#c4b694',[[x+16,y+7],[x+28,y+28],[x+20,y+28]]);poly(cx,'#5b4128',[[x+11,y+28],[x+16,y+17],[x+21,y+28]])}}
   if(row>=0)people(row);
+  for(const n in TW){const t=TW[n],xs=t.tiles.map(i=>i%W),ys=t.tiles.map(i=>i/W|0),top=Math.min(...ys)*S;
+    tag(cx,n,(Math.min(...xs)+Math.max(...xs)+1)*S/2,top<30?top+12:top-22,'#f1ead6',townOpen(n)?'#8fc46a':'#ff9b85')}
+  /* military area: rectangle preview while painting, valid gate tiles while choosing */
+  if(tool==='marea'&&G.founded&&!G.mil){const a=areaDrag?areaDrag.a:anchor,b=areaDrag?areaDrag.b:anchor>=0?hover:-1;
+    if(a>=0&&b>=0){const m=boxOf(a,b),c=areaCheck(m),X=m.x0*S,Y=m.y0*S,w=c.w*S,h=c.h*S;
+      rect(cx,c.no?'rgba(255,90,68,.16)':'rgba(216,255,138,.16)',X,Y,w,h);
+      for(const i of c.bad)rect(cx,'rgba(255,90,68,.5)',i%W*S+2,(i/W|0)*S+2,28,28);
+      if(!c.no){cx.globalAlpha=.65;for(let y=m.y0;y<=m.y1;y++)for(let x=m.x0;x<=m.x1;x++){const i=y*W+x;if(!onEdge(i,m))continue;
+        let f=0;sides(i).forEach((j,d)=>{if(j>=0&&onEdge(j,m))f|=1<<d});cx.drawImage(mfort(corner(i,m)?'mtower':'mwall',f),x*S,y*S-16)}cx.globalAlpha=1}
+      cx.strokeStyle=c.no?'#ff5a44':'#d8ff8a';cx.lineWidth=2;cx.strokeRect(X+1,Y+1,w-2,h-2);
+      tag(cx,c.w+' × '+c.h+(c.w<7||c.h<7?' (min 7 × 7)':''),X+w/2,Y+h/2,c.no?'#ff9b85':'#d8ff8a')}
+    else if(anchor>=0){cx.strokeStyle='#ffd35c';cx.lineWidth=3;cx.strokeRect(anchor%W*S+2,(anchor/W|0)*S+2,28,28)}}
+  if(tool==='mgate'&&G.mil){const m=G.mil;cx.lineWidth=2;cx.setLineDash([4,3]);
+    for(let y=m.y0;y<=m.y1;y++)for(let x=m.x0;x<=m.x1;x++){const i=y*W+x;if(!onEdge(i,m)||gateWhy(i))continue;
+      cx.strokeStyle=i===m.gate?'#d8ff8a':'#ffd35c';cx.strokeRect(x*S+3,y*S+3,26,26)}cx.setLineDash([])}
   if(cart){cart.p+=.006;const tx=cart.to%W*S,ty=(cart.to/W|0)*S+S,x=Math.round(tx-(1-cart.p)*11*S),y=Math.round(ty+Math.sin(cart.p*90));
     rect(cx,'#261a22',x-1,y+12,24,13);rect(cx,'#8a5c34',x,y+14,22,9);poly(cx,'#f1ead6',[[x+1,y+14],[x+5,y+3],[x+17,y+3],[x+21,y+14]]);
     dot(cx,'#2f2116',x+5,y+25,4);dot(cx,'#2f2116',x+18,y+25,4);
@@ -618,8 +959,11 @@ function draw(){
   if(focus>=0){const x=focus%W*S,y=(focus/W|0)*S,k=tool==='look'?G.b[focus]:tool,r=k&&DEF[k].range;
     if(r){cx.fillStyle='rgba(255,211,92,.16)';cx.beginPath();cx.arc(x+16,y+16,r*S+4,0,7);cx.fill();cx.strokeStyle='#ffd35c';cx.lineWidth=2;cx.stroke()}
     if(tool!=='move'){let col='#fff';
-      if(hover>=0&&DEF[tool].desc){const no=why(focus);col=no?'#ff5a44':warn(focus)&&tool!=='raze'?'#ffc53d':'#d8ff8a';
+      if(hover>=0&&DEF[tool].desc&&!DEF[tool].area){const no=why(focus);col=no?'#ff5a44':warn(focus)&&tool!=='raze'?'#ffc53d':'#d8ff8a';
         if(!no&&tool!=='raze'){cx.globalAlpha=.7;art(cx,tool,x,y,FORT.includes(tool)?{f:fortF(focus,tool)}:undefined);cx.globalAlpha=1}}
+      else if(hover>=0&&tool==='mgate'){const no=gateWhy(focus);col=no?'#ff5a44':'#d8ff8a';
+        if(!no&&focus!==G.mil.gate){cx.globalAlpha=.7;art(cx,'mgate',x,y,{f:mfortF(focus,'mgate')});cx.globalAlpha=1}}
+      else if(tool==='marea')col='#ffd35c';
       cx.strokeStyle=col;cx.lineWidth=2;cx.strokeRect(x+1,y+1,30,30)}}
 }
 function stroll(){
@@ -628,6 +972,9 @@ function stroll(){
   const want=roads.length?Math.min(60,(st.pop||0)/3|0):0;
   walkers=walkers.filter(w=>roadish(w.a)&&roadish(w.b)).slice(0,want);
   if(walkers.length<want){const a=roads[Math.random()*roads.length|0];walkers.push({a,b:a,p:1,prev:a,look:Math.random()*5|0})}
+  for(const c of carts)c.p+=.05;
+  carts=carts.filter(c=>c.p<c.path.length-1&&c.path.every(i=>SC[i]||roadish(i)));
+  for(const n in TW)if(lastLinks&&lastLinks[n]&&!carts.some(c=>c.n===n)&&Math.random()<.003)cartRun(n,Math.random()<.5);
   for(const w of walkers){w.p+=.045;if(w.p>=1){let n=sides(w.b).filter(roadish);
     if(n.length>1)n=n.filter(j=>j!==w.a);w.a=w.b;w.b=n.length?n[Math.random()*n.length|0]:w.a;w.p=0}}
 }
@@ -639,27 +986,33 @@ function tileAt(e){const r=cv.getBoundingClientRect();const x=(e.clientX-r.left-
 const pts=new Map();let down=null,pinch=null;
 cv.addEventListener('pointerdown',e=>{
   cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pts.size===2){down=null;hover=-1;const[a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2};return}
+  if(pts.size===2){down=null;hover=-1;areaDrag=null;const[a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2};return}
   stroke=null;hover=tileAt(e);
   down={x:e.clientX,y:e.clientY,moved:false,pan:e.button>0||tool==='move'||tool==='look',i:tileAt(e),last:-1};
 });
 cv.addEventListener('pointermove',e=>{
   const p=pts.get(e.pointerId);
-  if(e.pointerType==='mouse'||down)hover=tileAt(e);
+  if(e.pointerType==='mouse'||down){const was=hover;hover=tileAt(e);
+    if(!down&&tool==='marea'&&anchor>=0&&hover>=0&&hover!==was)areaHint(anchor,hover)}
   if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(pinch&&pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y),x=(a.x+b.x)/2,y=(a.y+b.y)/2;
     zoom(d/(pinch.d||d));pan((pinch.x-x)/cam.z,(pinch.y-y)/cam.z);pinch={d,x,y};return}
   if(!down)return;
   if(!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6)return;
   if(down.pan)pan(-dx/cam.z,-dy/cam.z);
+  else if(tool==='marea'){const i=tileAt(e),a=down.i;if(a>=0&&i>=0&&(!areaDrag||areaDrag.b!==i)){areaDrag={a,b:i};areaHint(a,i)}}
   else if(DEF[tool].drag){if(!down.moved)build(down.i);const i=tileAt(e);if(i!==down.last){build(i);down.last=i}}
   down.moved=true;
 });
 function up(e){
   pts.delete(e.pointerId);if(pts.size<2)pinch=null;
-  if(down&&!down.moved&&e.type==='pointerup'&&e.button===0){if(tool==='look'){selected=down.i;inspect()}else build(down.i)}
-  down=null;stroke=null;if(e.pointerType!=='mouse')hover=-1;
+  if(down&&tool==='marea'&&e.type==='pointerup'&&e.button===0){
+    if(down.moved&&areaDrag){paintArea(areaDrag.a,areaDrag.b);anchor=-1}
+    else if(!down.moved&&down.i>=0){if(anchor<0){anchor=down.i;say('First corner set. Tap the opposite corner, or drag a rectangle.')}else{const a=anchor;anchor=-1;paintArea(a,down.i)}}}
+  else if(down&&!down.moved&&e.type==='pointerup'&&e.button===0){if(tool==='look'){selected=down.i;inspect()}else if(tool==='mgate')placeGate(down.i);else build(down.i)}
+  down=null;stroke=null;areaDrag=null;if(e.pointerType!=='mouse')hover=-1;
 }
+function areaHint(a,b){const c=areaCheck(boxOf(a,b));say(c.no||c.w+' × '+c.h+' tiles. Release, or tap, to raise the walls here.')}
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('pointerleave',()=>hover=-1);
 cv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -667,6 +1020,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.12:1/1.12)}
 addEventListener('keydown',e=>{
   if(!$('charter').hidden)return;
   if(!$('trade').hidden){if(e.key==='Escape')$('trade').hidden=true;return}
+  if(!$('ask').hidden){if(e.key==='Escape')$('ask').hidden=true;return}
   if(e.key.toLowerCase()==='z'&&e.target.tagName!=='INPUT'){e.preventDefault();return undo()}
   if(e.ctrlKey||e.metaKey)return;
   const m={ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0],ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1]}[e.key];
@@ -674,19 +1028,50 @@ addEventListener('keydown',e=>{
   if(e.key==='+'||e.key==='=')zoom(1.2);if(e.key==='-')zoom(1/1.2);
   if(e.key==='Escape')pick('look');
 });
-function showCat(c){for(const b of $('cats').children)b.setAttribute('aria-pressed',b.textContent===c);
-  for(const b of $('tools').children){const d=DEF[b.dataset.k];b.hidden=!!d.cat&&d.cat!==c}$('tools').scrollLeft=0}
+function showCat(c){curCat=c;for(const b of $('cats').children)b.setAttribute('aria-pressed',b.textContent===c);
+  for(const b of $('tools').children){const d=DEF[b.dataset.k];b.hidden=!!d.cat&&d.cat!==c}$('tools').scrollLeft=0;fold(false);if(G){quest();garrisonPanel()}}
+function fold(on){const n=document.querySelector('nav'),f=$('fold');n.classList.toggle('folded',on);f.textContent=on?'▲':'×';
+  f.setAttribute('aria-expanded',!on);f.title=on?'Show building cards':'Hide building cards';f.setAttribute('aria-label',f.title)}
 function pick(k){if(G&&!G.founded&&!['hall','look','move'].includes(k)){say("Place your Governor's Hall first.");return}
-  tool=k;selected=-1;if(DEF[k].cat)showCat(DEF[k].cat);for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.k===k);
-  if(G){inspect();if(DEF[k].desc&&G.founded)say(DEF[k].name+': '+DEF[k].desc);else{flash=null;$('steward').textContent=advice()}}}
-for(const k in DEF){const b=document.createElement('button'),c=document.createElement('canvas');
-  c.width=c.height=80;const g=c.getContext('2d');g.scale(2,2);
-  if(SPR[k]){g.drawImage(GRASS[0],4,6,32,32);g.drawImage(SPR[k],0,0,32,48,6.7,0,26.7,40)}else{g.translate(4,4);art(g,k,0,0)}
-  b.dataset.k=k;b.append(c,k==='hall'?'Hall':DEF[k].name);b.onclick=()=>pick(k);$('tools').append(b)}
+  if(k==='mclear'){showCat('Military');return askRemove()}
+  anchor=-1;areaDrag=null;tool=k;selected=-1;if(DEF[k].cat)showCat(DEF[k].cat);for(const b of toolBtns()){b.setAttribute('aria-pressed',b.dataset.k===k);if(b.dataset.k===k&&b.classList.contains('card'))b.scrollIntoView({block:'nearest',inline:'nearest'})}
+  if(G){inspect();if(DEF[k].desc&&G.founded)say(DEF[k].name+': '+DEF[k].desc);else{flash=null;$('steward').textContent=advice()}
+    if(G.founded&&!G.mil&&(DEF[k].mil||k==='mgate'))say('Paint a military area first: choose Paint area and drag a rectangle at least 7×7.');
+    if(G.founded&&G.mil&&k==='marea')say('You already have a military area. Use Remove area before painting a new one.')}}
+/* interface icons, 16×16 pixel art */
+const ICON={},ICONS={
+ people:c=>{rect(c,'#e8c15a',5,1,6,2);rect(c,'#f0c49a',5,3,6,5);rect(c,INK_HEX,6,5,1,1);rect(c,INK_HEX,9,5,1,1);rect(c,'#3d5f9e',3,9,10,6);rect(c,'#5f86c2',4,9,8,2)},
+ gold:c=>{disc(c,'#a87a1e',8,8,6,6);disc(c,'#e0b04a',8,8,5,5);disc(c,'#ffd35c',7,7,3,3);rect(c,'#a87a1e',7,5,2,6)},
+ jobs:c=>{rect(c,'#8a5c34',7,6,2,9);rect(c,'#c08a50',7,6,1,9);rect(c,'#77746d',2,2,12,4);rect(c,'#b7babf',2,2,12,1);rect(c,'#4d4a50',12,2,2,4)},
+ food:c=>{for(const x of[4,8,12]){rect(c,'#7d4a18',x,8,1,7);rect(c,'#f0a830',x-1,2+(x===8?-1:1),3,6);rect(c,'#ffd35c',x,2+(x===8?-1:1),1,5)}rect(c,'#c98f1d',3,11,11,2)},
+ wood:c=>{rect(c,'#8a5c34',1,5,12,7);rect(c,'#653c22',1,8,12,1);disc(c,'#e3bf86',13,8,3,4);rect(c,'#c08a50',12,7,2,2)},
+ stone:c=>{disc(c,'#6d6f76',5,11,4,3);disc(c,'#92959b',11,10,4,4);disc(c,'#b7babf',8,6,4,3);rect(c,'#d6d0c3',7,4,2,1)},
+ goods:c=>{rect(c,'#c08a50',2,3,12,11);rect(c,'#8a5c34',2,3,12,1);rect(c,'#8a5c34',2,8,12,1);rect(c,'#8a5c34',2,13,12,1);rect(c,'#8a5c34',2,3,1,11);rect(c,'#8a5c34',13,3,1,11);rect(c,'#653c22',7,4,2,9)},
+ happy:c=>{disc(c,'#e0b04a',8,8,7,7);disc(c,'#ffd35c',8,8,6,6);rect(c,INK_HEX,5,5,2,2);rect(c,INK_HEX,9,5,2,2);rect(c,INK_HEX,4,9,1,1);rect(c,INK_HEX,11,9,1,1);rect(c,INK_HEX,5,10,6,1)},
+ gear:c=>{for(const[x,y]of[[6,0],[6,12],[0,6],[12,6],[2,2],[10,2],[2,10],[10,10]])rect(c,'#b7babf',x,y,4,4);disc(c,'#d6d0c3',8,8,6,6);disc(c,'#77746d',8,8,3,3);disc(c,'#1b2a47',8,8,2,2)},
+ undo:c=>{poly(c,'#f1ead6',[[0,6],[6,1],[6,11]]);rect(c,'#f1ead6',6,5,6,2);rect(c,'#f1ead6',11,5,2,8);rect(c,'#f1ead6',5,11,8,2)},
+ cart:c=>{rect(c,'#f1ead6',1,2,9,6);rect(c,'#3d5f9e',1,5,9,1);rect(c,'#8a5c34',0,8,11,3);disc(c,'#2f2116',3,12,2,2);disc(c,'#2f2116',9,12,2,2);rect(c,'#a8703c',11,6,4,4);rect(c,'#a8703c',13,3,2,4);rect(c,'#4a331f',12,10,1,3);rect(c,'#4a331f',14,10,1,3)},
+ lock:c=>{rect(c,'#b7babf',4,1,8,2);rect(c,'#b7babf',4,1,2,7);rect(c,'#b7babf',10,1,2,7);rect(c,'#e0b04a',2,7,12,8);rect(c,'#ffd35c',2,7,12,1);rect(c,INK_HEX,7,9,2,3);rect(c,INK_HEX,7.5,12,1,2)}};
+for(const k in ICONS)ICON[k]=sprite(18,18,c=>{c.translate(1,1);ICONS[k](c)},true).toDataURL();
+/* a building sprite cropped into a square tile, for the demand cards */
+function tile(k){const c=document.createElement('canvas'),g=c.getContext('2d');c.width=c.height=32;g.imageSmoothingEnabled=false;g.drawImage(SPR[k],0,12,32,36,2,0,28,31.5);return c}
+/* building cards along the bottom; the four map tools sit in a square block at the right */
+for(const k in DEF){if(DEF[k].hide)continue;const d=DEF[k],b=document.createElement('button'),c=document.createElement('canvas'),g=c.getContext('2d');
+  const label=k==='hall'?'Hall':d.short||d.name;b.dataset.k=k;b.dataset.label=label;b.title=d.name;b.onclick=()=>pick(k);
+  if(!d.cat){c.width=c.height=64;g.scale(2,2);art(g,k,0,0);const nm=document.createElement('span');nm.className='nm';nm.textContent=label;b.append(c,nm);$('actions').append(b);continue}
+  c.width=80;c.height=96;g.imageSmoothingEnabled=false;g.scale(2,2);
+  if(SPR[k]){g.drawImage(GRASS[0],4,16);g.drawImage(SPR[k],4,0)}else art(g,k,4,12)
+  const stat=document.createElement('span'),nm=document.createElement('span');stat.className='stat';nm.className='nm';nm.textContent=label;
+  stat.textContent=d.jobs?d.jobs+' jobs':d.range?'reach '+d.range:d.mil?'garrison':d.area?'':'';
+  b.className='card';b.append(stat,c,nm);$('tools').append(b)}
 
-for(const c of ['Housing','Food','Industry','Commerce','Services','Misc']){const b=document.createElement('button');b.textContent=c;b.onclick=()=>showCat(c);$('cats').append(b)}
+for(const c of ['Housing','Food','Industry','Commerce','Services','Misc','Military']){const b=document.createElement('button');b.textContent=c;b.onclick=()=>showCat(c);$('cats').append(b)}
 showCat('Housing');
 $('market-btn').onclick=()=>{if(!G)return;survey();tradePanel();$('trade').hidden=false};
+$('zin').onclick=()=>zoom(1.2);$('zout').onclick=()=>zoom(1/1.2);
+$('fold').onclick=()=>fold(!document.querySelector('nav').classList.contains('folded'));
+for(const[id,ic]of[['menu','gear'],['undo','undo'],['market-btn','cart']]){const im=new Image();im.alt='';im.src=ICON[ic];$(id).append(im)}
+document.documentElement.style.setProperty('--lock','url('+ICON.lock+')');
 
 /* charter */
 function preview(){
@@ -696,15 +1081,19 @@ function preview(){
 function enter(){
   if(G.founded===undefined){G.founded=true;G.camp=0}
   G.stock=G.stock||{food:0,wood:0,stone:0,goods:0};if(G.gold===undefined)G.gold=100;
+  /* saves from before the garrison and the map towns: add them without touching anything built */
+  if(G.mil===undefined)G.mil=null;
+  if(!G.towns)placeTowns();else townsReady();
+  carts=[];lastLinks=null;lastReady=null;anchor=-1;areaDrag=null;save();
   $('demand').open=cv.clientWidth>600;
   history=[];stroke=null;cart=null;flash=null;selected=-1;hover=-1;
-  $('charter').hidden=true;cam={x:W*S/2,y:H*S/2,z:cv.clientWidth<600?1.5:2};walkers=[];$('quest').open=cv.clientHeight>420;locks();ui();pick(G.founded?'road':'hall');
+  $('charter').hidden=true;cam={x:W*S/2,y:H*S/2,z:cv.clientWidth<600?1.5:2};walkers=[];$('quest').open=cv.clientWidth>600||cv.clientHeight>560;$('garrison').open=cv.clientWidth>600&&cv.clientHeight>420;locks();ui();pick(G.founded?'road':'hall');
 }
 function openCharter(){
   const s=load();
   $('resume').hidden=!s;if(s)$('resume').textContent='Continue governing '+s.name;
   $('back').hidden=!G;$('err').textContent='';armed=false;$('found').textContent='Found the city';
-  $('charter').hidden=false;$('trade').hidden=true;preview();
+  $('charter').hidden=false;$('trade').hidden=true;$('ask').hidden=true;preview();
 }
 let armed=false;
 $('reroll').onclick=()=>{seed=Math.random()*1e9|0;preview()};
